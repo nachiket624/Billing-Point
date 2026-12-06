@@ -24,9 +24,17 @@ def isolated_web_db(tmp_path):
         reconfigure_database(orig_url)
 
 
+def _login(client: TestClient, username: str = "admin", password: str = "admin123"):
+    resp = client.post("/api/auth/login", json={"username": username, "password": password})
+    assert resp.status_code == 200
+    return resp
+
+
 def test_web_pos_api_endpoints():
     with TestClient(app) as client:
         assert client.get("/").status_code == 200
+        assert client.get("/api/dashboard").status_code == 401
+        _login(client)
         sync_resp = client.get("/api/sync-state")
         assert sync_resp.status_code == 200
         assert "latest_change_id" in sync_resp.json()
@@ -72,6 +80,7 @@ def test_web_print_to_desktop_printer(monkeypatch):
 
     monkeypatch.setattr(srv, "print_via_subprocess", fake_print)
     with TestClient(app) as client:
+        _login(client)
         invs = client.get("/api/invoices").json()
         assert len(invs) >= 1
         inv_id = invs[0]["id"]
@@ -108,6 +117,7 @@ def test_web_udhaar_reminders_api(monkeypatch, tmp_path):
     from web.server import app
 
     with TestClient(app) as client:
+        _login(client)
         # Update store reminder settings
         s_get = client.get("/api/settings").json()
         s_put = client.put(
@@ -188,6 +198,7 @@ def test_web_supplier_reminders_api():
     from web.server import app
 
     with TestClient(app) as client:
+        _login(client)
         sups = client.get("/api/suppliers").json()
         variants = client.get("/api/variants").json()
         if not sups:
@@ -268,6 +279,7 @@ def test_logging_web_logging_and_backup(tmp_path, monkeypatch):
     assert "Test system log entry" in (sys_dir / "system.log").read_text(encoding="utf-8")
 
     with TestClient(app) as client:
+        _login(client)
         assert client.get("/api/settings").status_code == 200
     web_logger = configure_web_logging()
     for h in web_logger.handlers:
@@ -278,6 +290,45 @@ def test_logging_web_logging_and_backup(tmp_path, monkeypatch):
     backup_file = backup_database_now(str(bkp_dir))
     assert backup_file.exists()
     assert backup_file.stat().st_size > 0
+
+
+def test_app_and_web_login_auth():
+    from app.database import session_scope
+    from app.services.auth_service import (
+        authenticate_user,
+        create_user,
+        set_user_active,
+        update_user_password,
+    )
+
+    with TestClient(app) as client:
+        # Unauthenticated blocked
+        assert client.get("/api/auth/me").status_code == 401
+        assert client.post("/api/auth/login", json={"username": "admin", "password": "wrong"}).status_code == 401
+
+        # Default admin login works
+        me_login = _login(client, "admin", "admin123").json()
+        assert me_login["username"] == "admin"
+        assert me_login["role"] == "ADMIN"
+        assert client.get("/api/auth/me").status_code == 200
+
+        # Logout clears session
+        assert client.post("/api/auth/logout").status_code == 200
+        assert client.get("/api/auth/me").status_code == 401
+
+        # Create cashier user, update password, and test disable
+        with session_scope() as session:
+            u = create_user(session, username="cashier1", password="pass1", full_name="Cashier One", role="CASHIER")
+            uid = u.id
+            update_user_password(session, uid, "pass2")
+            assert authenticate_user(session, "cashier1", "pass1") is None
+            assert authenticate_user(session, "cashier1", "pass2") is not None
+
+        _login(client, "cashier1", "pass2")
+        with session_scope() as session:
+            set_user_active(session, uid, False)
+            assert authenticate_user(session, "cashier1", "pass2") is None
+
 
 
 

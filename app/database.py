@@ -180,6 +180,11 @@ def init_db(target_engine: Engine | None = None) -> None:
                     )
                 )
 
+    from app.services.auth_service import ensure_default_admin
+
+    with session_scope() as session:
+        ensure_default_admin(session)
+
 
 def test_db_connection(database_url: str) -> tuple[bool, str]:
     """Test connecting to a MySQL or SQLite database URL."""

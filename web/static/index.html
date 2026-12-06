@@ -138,6 +138,10 @@
     <button class="nav-btn" data-i18n="nav_reports" onclick="showPage('reports', this)">Reports & GST</button>
     <button class="nav-btn" data-i18n="nav_changes" onclick="showPage('changes', this)">Change Tracking</button>
     <button class="nav-btn" data-i18n="nav_settings" onclick="showPage('settings', this)">Store Settings</button>
+    <div style="margin-top:auto; padding-top:12px; border-top:1px solid #1E293B;">
+      <div id="sideUserBadge" style="font-size:0.78rem; color:#94A3B8; padding:4px 8px; margin-bottom:6px;">Not signed in</div>
+      <button class="nav-btn" style="width:100%; background:#1E293B; color:#FCA5A5;" onclick="logoutWeb()">Logout</button>
+    </div>
   </aside>
 
   <main class="main">
@@ -703,6 +707,26 @@
     </div>
   </div>
 
+  <!-- WEB LOGIN OVERLAY -->
+  <div id="loginOverlay" style="display:flex; position:fixed; inset:0; background:#0F172A; z-index:999; align-items:center; justify-content:center; padding:16px;">
+    <div class="card" style="width:100%; max-width:390px; padding:26px; box-shadow:0 20px 50px rgba(0,0,0,0.45);">
+      <h2 style="margin:0 0 4px;">Billing Point — Sign In</h2>
+      <p style="margin:0 0 16px; color:#64748B; font-size:0.86rem;">Enter your username and password to access Web POS.</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <div>
+          <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Username</label>
+          <input id="loginUsername" placeholder="Enter username" style="width:100%;" onkeydown="if(event.key==='Enter')document.getElementById('loginPassword').focus();" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Password</label>
+          <input id="loginPassword" type="password" placeholder="Enter password" style="width:100%;" onkeydown="if(event.key==='Enter')submitWebLogin();" />
+        </div>
+        <div id="loginError" style="display:none; color:#DC2626; font-size:0.84rem; font-weight:600;"></div>
+        <button class="btn btn-primary" style="width:100%; margin-top:6px;" onclick="submitWebLogin()">Sign In</button>
+      </div>
+    </div>
+  </div>
+
 <script>
 let allVariants = [], allCustomers = [], allUdhaarHist = [], allSupPayments = [], cart = [], editingInvoiceId = null, lastInvoiceId = null, dashData = null, chartObj = null, qrScanner = null, i18nDict = {};
 
@@ -731,8 +755,43 @@ function setLanguage(lang) {
 
 async function api(url, opts = {}) {
   const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    const ov = document.getElementById('loginOverlay');
+    if (ov) ov.style.display = 'flex';
+    throw new Error('Authentication required');
+  }
   if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.detail || res.statusText); }
   return res.json();
+}
+
+async function submitWebLogin() {
+  const errEl = document.getElementById('loginError');
+  errEl.style.display = 'none';
+  try {
+    const user = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        username: document.getElementById('loginUsername').value.trim(),
+        password: document.getElementById('loginPassword').value,
+      }),
+    });
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('loginOverlay').style.display = 'none';
+    const badge = document.getElementById('sideUserBadge');
+    if (badge) badge.textContent = `User: ${user.full_name} (${user.role})`;
+    await loadI18n();
+    await refreshAll();
+  } catch (e) {
+    errEl.textContent = e.message || 'Login failed';
+    errEl.style.display = 'block';
+  }
+}
+
+async function logoutWeb() {
+  await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+  const badge = document.getElementById('sideUserBadge');
+  if (badge) badge.textContent = 'Not signed in';
+  document.getElementById('loginOverlay').style.display = 'flex';
 }
 
 function showPage(name, btn) {
@@ -1922,10 +1981,30 @@ function runTableExport() {
 let lastSeenChangeId = 0;
 makeTablesSortable();
 loadI18n();
-refreshAll();
+async function initWebApp() {
+  try {
+    const me = await fetch('/api/auth/me');
+    if (me.ok) {
+      const user = await me.json();
+      document.getElementById('loginOverlay').style.display = 'none';
+      const badge = document.getElementById('sideUserBadge');
+      if (badge) badge.textContent = `User: ${user.full_name} (${user.role})`;
+      await loadI18n();
+      await refreshAll();
+    } else {
+      document.getElementById('loginOverlay').style.display = 'flex';
+      document.getElementById('loginUsername')?.focus();
+    }
+  } catch (_) {
+    document.getElementById('loginOverlay').style.display = 'flex';
+  }
+}
+
+initWebApp();
 
 setInterval(async () => {
   try {
+    if (document.getElementById('loginOverlay')?.style.display === 'flex') return;
     const scOpen = document.getElementById('scannerModal')?.style.display === 'flex';
     const expOpen = document.getElementById('exportModal')?.style.display === 'flex';
     const maxOpen = document.getElementById('tableMaxModal')?.style.display === 'flex';

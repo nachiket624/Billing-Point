@@ -713,6 +713,37 @@ class StoreSettings(Base):
         }
 
 
+class AppUser(Base):
+    """Application & Web POS user account with salted PBKDF2 password hash."""
+
+    __tablename__ = "app_users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False, default="Store Admin")
+    role: Mapped[str] = mapped_column(String(20), nullable=False, default="ADMIN")
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, server_default=func.now()
+    )
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+    def to_snapshot(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "username": self.username,
+            "full_name": self.full_name,
+            "role": self.role,
+            "is_active": bool(self.is_active),
+            "last_login_at": (
+                self.last_login_at.strftime("%Y-%m-%d %H:%M")
+                if self.last_login_at
+                else None
+            ),
+        }
+
+
 class DocumentChangeLog(Base):
     """Immutable audit / change-tracking log for all billing & context documents."""
 

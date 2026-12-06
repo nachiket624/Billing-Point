@@ -12,7 +12,7 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -20,6 +20,11 @@ from sqlalchemy import func, select
 from app.database import init_db, session_scope
 from app.i18n import TRANSLATIONS
 from app.models import DocumentChangeLog
+from app.services.auth_service import (
+    authenticate_user,
+    create_session_token,
+    verify_session_token,
+)
 from app.services.system_service import configure_web_logging
 from app.services.billing_service import (
     BillingService,
@@ -194,6 +199,11 @@ class StoreSettingsPayload(BaseModel):
     default_printer_name: str | None = None
 
 
+class LoginPayload(BaseModel):
+    username: str
+    password: str
+
+
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
@@ -206,6 +216,26 @@ async def log_web_requests(request: Request, call_next):
     t0 = time.perf_counter()
     web_logger = configure_web_logging()
     client_host = request.client.host if request.client else "-"
+    path = request.url.path
+    if path.startswith("/api/") and path not in (
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/i18n",
+    ):
+        sess = verify_session_token(request.cookies.get("bp_session"))
+        if not sess:
+            elapsed_ms = (time.perf_counter() - t0) * 1000.0
+            web_logger.warning(
+                "%s %s -> 401 (%.1fms) client=%s",
+                request.method,
+                path,
+                elapsed_ms,
+                client_host,
+            )
+            return JSONResponse(
+                status_code=401, content={"detail": "Authentication required"}
+            )
+        request.state.user = sess
     try:
         response = await call_next(request)
         elapsed_ms = (time.perf_counter() - t0) * 1000.0
@@ -239,6 +269,38 @@ def index() -> FileResponse:
 @app.get("/api/i18n")
 def get_i18n() -> dict[str, dict[str, str]]:
     return TRANSLATIONS
+
+
+@app.post("/api/auth/login")
+def web_login(payload: LoginPayload) -> JSONResponse:
+    with session_scope() as session:
+        user = authenticate_user(session, payload.username, payload.password)
+        if not user:
+            raise HTTPException(
+                status_code=401, detail="Invalid username or password"
+            )
+        token = create_session_token(user)
+        resp = JSONResponse(content=user.to_snapshot())
+        resp.set_cookie(
+            key="bp_session",
+            value=token,
+            httponly=True,
+            samesite="lax",
+            max_age=60 * 60 * 24 * 7,
+        )
+        return resp
+
+
+@app.post("/api/auth/logout")
+def web_logout() -> JSONResponse:
+    resp = JSONResponse(content={"status": "logged_out"})
+    resp.delete_cookie("bp_session")
+    return resp
+
+
+@app.get("/api/auth/me")
+def web_me(request: Request) -> dict[str, Any]:
+    return getattr(request.state, "user", {})
 
 
 @app.get("/api/dashboard")

@@ -123,8 +123,14 @@ class BillingMainWindow:
         ("Store Settings", "SET"),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, current_user: dict | None = None) -> None:
         init_db()
+        self.current_user = current_user or {
+            "username": "admin",
+            "full_name": "Store Admin",
+            "role": "ADMIN",
+        }
+        self._logout_requested = False
         ui_path = ROOT_DIR / "ui" / "main_window.ui"
         ui_file = QFile(str(ui_path))
         if not ui_file.open(QIODevice.OpenModeFlag.ReadOnly):
@@ -832,6 +838,8 @@ class BillingMainWindow:
         w.btnBrowseBackupDir.clicked.connect(lambda: self._browse_folder(w.txtSetBackupDir, "Select Database Backup Folder"))
         w.btnBackupNow.clicked.connect(self.on_backup_database_now)
         w.btnSaveLogsBackupSettings.clicked.connect(self.on_save_logs_backup_settings)
+        w.btnManageUsers.clicked.connect(self.on_manage_users)
+        w.btnLogout.clicked.connect(self.on_logout)
         w.btnPreviewInvoice.clicked.connect(self.on_preview_invoice_layout)
         w.btnTestDbConn.clicked.connect(self.on_test_db_connection)
         w.btnSaveDbSettings.clicked.connect(self.on_save_db_settings)
@@ -3342,6 +3350,22 @@ class BillingMainWindow:
             }
         self.window.txtChangeDiffDetail.setPlainText(json.dumps(payload, indent=2))
 
+    def on_manage_users(self) -> None:
+        if (self.current_user.get("role") or "").upper() != "ADMIN":
+            QMessageBox.warning(
+                self.window,
+                "Admin Only",
+                "Only ADMIN users can manage login accounts.",
+            )
+            return
+        from app.ui.login_dialog import UserManagerDialog
+
+        UserManagerDialog(self.window).exec()
+
+    def on_logout(self) -> None:
+        self._logout_requested = True
+        self.window.close()
+
     def on_sync_context_doc(self) -> None:
         with session_scope() as session:
             path = sync_context_document(session)
@@ -3353,9 +3377,18 @@ class BillingMainWindow:
 
 
 def run_app() -> int:
-    """Launch the PySide6 desktop application."""
+    """Launch the PySide6 desktop application with login gate."""
+    from app.ui.login_dialog import LoginDialog
+
     app = QApplication.instance() or QApplication([])
     app.setApplicationName(settings.app_name)
-    controller = BillingMainWindow()
-    controller.show()
-    return app.exec()
+    init_db()
+    while True:
+        login_dlg = LoginDialog()
+        if login_dlg.exec() != QDialog.DialogCode.Accepted:
+            return 0
+        controller = BillingMainWindow(current_user=login_dlg.authenticated_user)
+        controller.show()
+        code = app.exec()
+        if not controller._logout_requested:
+            return code

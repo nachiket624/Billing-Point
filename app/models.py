@@ -46,6 +46,13 @@ class Customer(Base):
     store_credit_balance: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
+    udhaar_reminder_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    udhaar_reminder_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_reminder_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminder_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
@@ -65,6 +72,15 @@ class Customer(Base):
             "gstin": self.gstin,
             "udhaar_balance": float(self.udhaar_balance),
             "store_credit_balance": float(self.store_credit_balance),
+            "udhaar_reminder_enabled": bool(self.udhaar_reminder_enabled),
+            "udhaar_reminder_days": self.udhaar_reminder_days,
+            "next_reminder_date": (
+                self.next_reminder_date.isoformat() if self.next_reminder_date else None
+            ),
+            "last_reminded_at": (
+                self.last_reminded_at.isoformat() if self.last_reminded_at else None
+            ),
+            "reminder_note": self.reminder_note,
         }
 
 
@@ -81,6 +97,13 @@ class Supplier(Base):
     balance_owed: Mapped[Decimal] = mapped_column(
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
+    payment_reminder_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    payment_reminder_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    next_reminder_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    last_reminded_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    reminder_note: Mapped[str | None] = mapped_column(String(255), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
     )
@@ -95,6 +118,15 @@ class Supplier(Base):
             "phone": self.phone,
             "gstin": self.gstin,
             "balance_owed": float(self.balance_owed),
+            "payment_reminder_enabled": bool(self.payment_reminder_enabled),
+            "payment_reminder_days": self.payment_reminder_days,
+            "next_reminder_date": (
+                self.next_reminder_date.isoformat() if self.next_reminder_date else None
+            ),
+            "last_reminded_at": (
+                self.last_reminded_at.isoformat() if self.last_reminded_at else None
+            ),
+            "reminder_note": self.reminder_note,
         }
 
 
@@ -110,7 +142,7 @@ class Product(Base):
     brand: Mapped[str | None] = mapped_column(String(80), nullable=True)
     fabric: Mapped[str | None] = mapped_column(String(80), nullable=True)
     unit_type: Mapped[str] = mapped_column(
-        Enum(*UNIT_TYPES, name="unit_type"), nullable=False, default="PCS"
+        String(30), nullable=False, default="PCS"
     )
     gst_rate: Mapped[Decimal] = mapped_column(
         Numeric(5, 2), nullable=False, default=Decimal("5.00")
@@ -286,7 +318,7 @@ class InvoiceItem(Base):
     )
     description: Mapped[str] = mapped_column(String(255), nullable=False)
     unit_type: Mapped[str] = mapped_column(
-        Enum(*UNIT_TYPES, name="item_unit_type"), nullable=False, default="PCS"
+        String(30), nullable=False, default="PCS"
     )
     quantity: Mapped[Decimal] = mapped_column(
         Numeric(10, 2), nullable=False, default=Decimal("1.00")
@@ -624,6 +656,29 @@ class StoreSettings(Base):
         Integer, nullable=False, default=3
     )
     gst_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    store_credit_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False
+    )
+    udhaar_reminder_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    udhaar_reminder_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=7
+    )
+    udhaar_reminder_min_amount: Mapped[Decimal] = mapped_column(
+        Numeric(12, 2), nullable=False, default=Decimal("0.00")
+    )
+    udhaar_reminder_message: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        default="Namaste {name}, your pending Udhaar at {store_name} is Rs. {balance}. Please settle at your convenience.",
+    )
+    supplier_reminder_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    supplier_reminder_days: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=7
+    )
     default_printer_name: Mapped[str | None] = mapped_column(String(180), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now(), onupdate=func.now()
@@ -647,6 +702,13 @@ class StoreSettings(Base):
             "show_udhaar_history": bool(self.show_udhaar_history),
             "udhaar_history_limit": int(self.udhaar_history_limit),
             "gst_enabled": bool(self.gst_enabled),
+            "store_credit_enabled": bool(self.store_credit_enabled),
+            "udhaar_reminder_enabled": bool(self.udhaar_reminder_enabled),
+            "udhaar_reminder_days": int(self.udhaar_reminder_days),
+            "udhaar_reminder_min_amount": float(self.udhaar_reminder_min_amount),
+            "udhaar_reminder_message": self.udhaar_reminder_message,
+            "supplier_reminder_enabled": bool(self.supplier_reminder_enabled),
+            "supplier_reminder_days": int(self.supplier_reminder_days),
             "default_printer_name": self.default_printer_name,
         }
 

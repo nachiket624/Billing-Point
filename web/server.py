@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import argparse
 import socket
+import time
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
 import uvicorn
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -19,6 +20,7 @@ from sqlalchemy import func, select
 from app.database import init_db, session_scope
 from app.i18n import TRANSLATIONS
 from app.models import DocumentChangeLog
+from app.services.system_service import configure_web_logging
 from app.services.billing_service import (
     BillingService,
     PosLineInput,
@@ -91,6 +93,38 @@ class CustomerPayload(BaseModel):
     name: str
     phone: str
     gstin: str | None = None
+    opening_udhaar: Decimal = Decimal("0.00")
+    udhaar_balance: Decimal | None = None
+    udhaar_reminder_enabled: bool | None = None
+    udhaar_reminder_days: int | None = None
+    next_reminder_date: date | None = None
+    reminder_note: str | None = None
+
+
+class CustomerReminderPayload(BaseModel):
+    udhaar_reminder_enabled: bool = True
+    udhaar_reminder_days: int | None = None
+    next_reminder_date: date | None = None
+    reminder_note: str | None = None
+    clear_next_date: bool = False
+
+
+class MarkRemindedPayload(BaseModel):
+    snooze_days: int | None = None
+    next_reminder_date: date | None = None
+    reminder_note: str | None = None
+
+
+class SupplierReminderPayload(BaseModel):
+    payment_reminder_enabled: bool = True
+    payment_reminder_days: int | None = None
+    next_reminder_date: date | None = None
+    reminder_note: str | None = None
+    clear_next_date: bool = False
+
+
+class CustomerCsvImportPayload(BaseModel):
+    csv_text: str
 
 
 class UdhaarPaymentPayload(BaseModel):
@@ -150,12 +184,51 @@ class StoreSettingsPayload(BaseModel):
     show_udhaar_history: bool = True
     udhaar_history_limit: int = 3
     gst_enabled: bool = True
+    store_credit_enabled: bool = False
+    udhaar_reminder_enabled: bool = True
+    udhaar_reminder_days: int = 7
+    udhaar_reminder_min_amount: float = 0.0
+    udhaar_reminder_message: str | None = None
+    supplier_reminder_enabled: bool = True
+    supplier_reminder_days: int = 7
     default_printer_name: str | None = None
 
 
 @app.on_event("startup")
 def on_startup() -> None:
     init_db()
+    web_logger = configure_web_logging()
+    web_logger.info("Billing Point Web POS server started")
+
+
+@app.middleware("http")
+async def log_web_requests(request: Request, call_next):
+    t0 = time.perf_counter()
+    web_logger = configure_web_logging()
+    client_host = request.client.host if request.client else "-"
+    try:
+        response = await call_next(request)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        web_logger.info(
+            "%s %s -> %s (%.1fms) client=%s",
+            request.method,
+            request.url.path,
+            response.status_code,
+            elapsed_ms,
+            client_host,
+        )
+        return response
+    except Exception as exc:
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+        web_logger.exception(
+            "%s %s -> ERROR (%.1fms) client=%s: %s",
+            request.method,
+            request.url.path,
+            elapsed_ms,
+            client_host,
+            exc,
+        )
+        raise
 
 
 @app.get("/", response_class=FileResponse)
@@ -245,6 +318,8 @@ def get_dashboard() -> dict[str, Any]:
                 }
                 for l in logs
             ],
+            "udhaar_reminders": svc.list_udhaar_reminders(only_due=True),
+            "supplier_reminders": svc.list_supplier_reminders(only_due=True),
         }
 
 
@@ -328,7 +403,18 @@ def list_customers(q: str = Query(default="")) -> list[dict[str, Any]]:
 def create_customer(payload: CustomerPayload) -> dict[str, Any]:
     with session_scope() as session:
         c = BillingService(session, actor="web-pos").create_customer(
-            name=payload.name, phone=payload.phone, gstin=payload.gstin
+            name=payload.name,
+            phone=payload.phone,
+            gstin=payload.gstin,
+            opening_udhaar=payload.opening_udhaar,
+            udhaar_reminder_enabled=(
+                True
+                if payload.udhaar_reminder_enabled is None
+                else payload.udhaar_reminder_enabled
+            ),
+            udhaar_reminder_days=payload.udhaar_reminder_days,
+            next_reminder_date=payload.next_reminder_date,
+            reminder_note=payload.reminder_note,
         )
         return c.to_snapshot()
 
@@ -342,8 +428,71 @@ def update_customer(customer_id: int, payload: CustomerPayload) -> dict[str, Any
                 name=payload.name,
                 phone=payload.phone,
                 gstin=payload.gstin,
+                udhaar_balance=payload.udhaar_balance,
+                udhaar_reminder_enabled=payload.udhaar_reminder_enabled,
+                udhaar_reminder_days=payload.udhaar_reminder_days,
+                next_reminder_date=payload.next_reminder_date,
+                reminder_note=payload.reminder_note,
             )
             return c.to_snapshot()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.put("/api/customers/{customer_id}/reminder")
+def update_customer_reminder(
+    customer_id: int, payload: CustomerReminderPayload
+) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            c = BillingService(session, actor="web-pos").update_customer_reminder(
+                customer_id,
+                udhaar_reminder_enabled=payload.udhaar_reminder_enabled,
+                udhaar_reminder_days=payload.udhaar_reminder_days,
+                next_reminder_date=payload.next_reminder_date,
+                reminder_note=payload.reminder_note,
+                clear_next_date=payload.clear_next_date,
+            )
+            return c.to_snapshot()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/customers/{customer_id}/mark-reminded")
+def mark_customer_reminded(
+    customer_id: int, payload: MarkRemindedPayload | None = None
+) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            c = BillingService(session, actor="web-pos").mark_udhaar_reminded(
+                customer_id,
+                snooze_days=payload.snooze_days if payload else None,
+                next_reminder_date=payload.next_reminder_date if payload else None,
+                reminder_note=payload.reminder_note if payload else None,
+            )
+            return c.to_snapshot()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/customers/import-template", response_class=HTMLResponse)
+def download_customer_csv_template() -> HTMLResponse:
+    return HTMLResponse(
+        content=BillingService.customer_csv_template(),
+        media_type="text/csv",
+        headers={
+            "Content-Disposition": 'attachment; filename="customer_udhaar_template.csv"'
+        },
+    )
+
+
+@app.post("/api/customers/import-csv")
+def import_customers_csv_endpoint(payload: CustomerCsvImportPayload) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            return BillingService(session, actor="web-pos").import_customers_csv(
+                payload.csv_text
+            )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -788,6 +937,42 @@ def record_supplier_payment(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.put("/api/suppliers/{supplier_id}/reminder")
+def update_supplier_reminder(
+    supplier_id: int, payload: SupplierReminderPayload
+) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            s = BillingService(session, actor="web-pos").update_supplier_reminder(
+                supplier_id,
+                payment_reminder_enabled=payload.payment_reminder_enabled,
+                payment_reminder_days=payload.payment_reminder_days,
+                next_reminder_date=payload.next_reminder_date,
+                reminder_note=payload.reminder_note,
+                clear_next_date=payload.clear_next_date,
+            )
+            return s.to_snapshot()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.post("/api/suppliers/{supplier_id}/mark-reminded")
+def mark_supplier_reminded(
+    supplier_id: int, payload: MarkRemindedPayload | None = None
+) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            s = BillingService(session, actor="web-pos").mark_supplier_reminded(
+                supplier_id,
+                snooze_days=payload.snooze_days if payload else None,
+                next_reminder_date=payload.next_reminder_date if payload else None,
+                reminder_note=payload.reminder_note if payload else None,
+            )
+            return s.to_snapshot()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.get("/api/returns")
 def list_returns() -> list[dict[str, Any]]:
     with session_scope() as session:
@@ -941,6 +1126,13 @@ def update_settings(payload: StoreSettingsPayload) -> dict[str, Any]:
             show_udhaar_history=payload.show_udhaar_history,
             udhaar_history_limit=payload.udhaar_history_limit,
             gst_enabled=payload.gst_enabled,
+            store_credit_enabled=payload.store_credit_enabled,
+            udhaar_reminder_enabled=payload.udhaar_reminder_enabled,
+            udhaar_reminder_days=payload.udhaar_reminder_days,
+            udhaar_reminder_min_amount=Decimal(str(payload.udhaar_reminder_min_amount or 0)),
+            udhaar_reminder_message=payload.udhaar_reminder_message,
+            supplier_reminder_enabled=payload.supplier_reminder_enabled,
+            supplier_reminder_days=payload.supplier_reminder_days,
             default_printer_name=payload.default_printer_name,
         )
         return row.to_snapshot()

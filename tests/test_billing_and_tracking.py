@@ -239,7 +239,7 @@ def test_pos_billing_stock_udhaar_and_change_tracking(db_session, tmp_path):
                 action_type="RETURN_CREDIT",
             ),
             ReturnLineInput(
-                returned_variant_id=v_saree.id,
+                returned_variant_id=v_fabric.id,
                 quantity=Decimal("1.00"),
                 action_type="EXCHANGE",
                 exchange_variant_id=v_saree_green.id,
@@ -248,8 +248,11 @@ def test_pos_billing_stock_udhaar_and_change_tracking(db_session, tmp_path):
     )
     assert mixed_ret.return_type == "MIXED"
     assert len(mixed_ret.items) == 2
+    assert not store.store_credit_enabled
+    assert cust.store_credit_balance == Decimal("0.00")
     ret_html = format_return_bill_html(mixed_ret, store=store)
     assert "RETURN &amp; EXCHANGE BILL" in ret_html
+    assert "Full Refund Given:" in ret_html
     assert mixed_ret.return_number in ret_html
 
     # Unified ledger includes Purchases, Returns/Exchanges, and Udhaar Payments with configurable limit
@@ -333,3 +336,268 @@ def test_pos_billing_stock_udhaar_and_change_tracking(db_session, tmp_path):
     prod_rows = rep.product_revenue_profit_report()
     assert len(prod_rows) >= 2
     assert all("cost_price" in r and "actual_profit" in r for r in prod_rows)
+
+    # Opening Udhaar balance for existing customers before software setup
+    old_cust = svc.create_customer(
+        name="Old Ledger Customer",
+        phone="9988776655",
+        opening_udhaar=Decimal("1500.00"),
+    )
+    assert old_cust.udhaar_balance == Decimal("1500.00")
+    svc.record_udhaar_payment(old_cust.id, Decimal("500.00"), payment_mode="CASH")
+    assert old_cust.udhaar_balance == Decimal("1000.00")
+
+    # CSV template & import with auto-mapped IDs
+    tpl = svc.customer_csv_template()
+    assert "name,phone,gstin,opening_udhaar,email,address" in tpl
+    imp_res = svc.import_customers_csv(
+        "name,phone,gstin,opening_udhaar,email,address\n"
+        "New CSV Cust,9111222333,,2450.50,new@example.com,Pune\n"
+        "Old Ledger Customer Updated,9988776655,,1200.00,,\n"
+        ",9000000001,,100,,\n"
+    )
+    assert imp_res["created"] == 1
+    assert imp_res["updated"] == 1
+    assert imp_res["skipped"] == 1
+    by_phone = {c.phone: c for c in svc.list_customers()}
+    assert by_phone["9111222333"].id is not None
+    assert by_phone["9111222333"].udhaar_balance == Decimal("2450.50")
+    assert by_phone["9988776655"].udhaar_balance == Decimal("1200.00")
+
+
+def test_store_credit_setting_toggle(db_session):
+    from app.services.billing_service import BillingService, PosLineInput, ReturnLineInput
+    from app.services.receipt_service import format_return_bill_html
+
+    svc = BillingService(db_session)
+    store = svc.get_store_settings()
+    assert store.store_credit_enabled is False
+
+    svc.update_store_settings(
+        store_name=store.store_name,
+        store_credit_enabled=True,
+    )
+    assert store.store_credit_enabled is True
+
+    cust = svc.create_customer(name="Credit Toggle Cust", phone="9000011111")
+    v = svc.create_product_with_variant(
+        name="Kurti",
+        category="Kurti",
+        brand="Test",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="KUR-M-BLU",
+        barcode="899991",
+        size="M",
+        colour="Blue",
+        purchase_price=Decimal("400.00"),
+        selling_price=Decimal("600.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    inv = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00"))],
+        customer_id=cust.id,
+        paid_cash=Decimal("600.00"),
+    )
+    ret = svc.create_multi_sales_return(
+        invoice_id=inv.id,
+        lines=[ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")],
+    )
+    assert cust.store_credit_balance == Decimal("600.00")
+    html = format_return_bill_html(ret, store=store)
+    assert "Store Credit Issued:" in html
+
+
+def test_udhaar_reminders_store_and_customer_level(db_session):
+    from datetime import timedelta
+
+    svc = BillingService(db_session)
+    store = svc.get_store_settings()
+    assert store.udhaar_reminder_enabled is True
+    assert store.udhaar_reminder_days == 7
+
+    c_due = svc.create_customer(
+        name="Due Customer",
+        phone="9876543210",
+        opening_udhaar=Decimal("1200.00"),
+        next_reminder_date=date.today(),
+        reminder_note="Call before 6pm",
+    )
+    c_off = svc.create_customer(
+        name="Muted Customer",
+        phone="9876543211",
+        opening_udhaar=Decimal("2000.00"),
+        udhaar_reminder_enabled=False,
+    )
+    c_low = svc.create_customer(
+        name="Small Balance",
+        phone="9876543212",
+        opening_udhaar=Decimal("50.00"),
+        next_reminder_date=date.today(),
+    )
+
+    svc.update_store_settings(
+        store_name=store.store_name,
+        udhaar_reminder_enabled=True,
+        udhaar_reminder_days=5,
+        udhaar_reminder_min_amount=Decimal("100.00"),
+        udhaar_reminder_message="Hi {name}, Rs. {balance} pending at {store_name}",
+    )
+
+    rems = svc.list_udhaar_reminders()
+    ids = [r["customer_id"] for r in rems]
+    assert c_due.id in ids
+    assert c_off.id not in ids
+    assert c_low.id not in ids
+
+    due_row = next(r for r in rems if r["customer_id"] == c_due.id)
+    assert due_row["is_due"] is True
+    assert due_row["status"] == "DUE"
+    assert due_row["reminder_note"] == "Call before 6pm"
+
+    # Customer-level reminder override & mark_udhaar_reminded
+    svc.update_customer_reminder(
+        c_due.id,
+        udhaar_reminder_enabled=True,
+        udhaar_reminder_days=3,
+        next_reminder_date=date.today(),
+        reminder_note="Updated note",
+    )
+    svc.mark_udhaar_reminded(c_due.id)
+    assert c_due.last_reminded_at is not None
+    assert c_due.next_reminder_date == date.today() + timedelta(days=3)
+
+    rems_after = svc.list_udhaar_reminders(only_due=True)
+    assert all(r["customer_id"] != c_due.id for r in rems_after)
+
+    # Disabling store-wide reminders hides all reminders
+    svc.update_store_settings(
+        store_name=store.store_name,
+        udhaar_reminder_enabled=False,
+    )
+    assert svc.list_udhaar_reminders() == []
+
+
+def test_supplier_payment_reminders(db_session):
+    from datetime import timedelta
+
+    svc = BillingService(db_session)
+    store = svc.get_store_settings()
+    assert store.supplier_reminder_enabled is True
+
+    sup = svc.create_supplier(name="Surat Silk House", phone="9822112233")
+    v = svc.create_product_with_variant(
+        name="Silk Dupatta",
+        category="Dupatta",
+        brand="Surat",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        sku="DUP-01",
+        barcode="899111",
+        size="Free",
+        colour="Red",
+        purchase_price=Decimal("250.00"),
+        selling_price=Decimal("450.00"),
+        stock_qty=Decimal("0.00"),
+    )
+    svc.create_purchase(
+        supplier_id=sup.id,
+        supplier_invoice_no="SUP-INV-1",
+        lines=[PurchaseLineInput(variant_id=v.id, quantity=Decimal("10.00"), unit_cost=Decimal("250.00"))],
+        amount_paid=Decimal("500.00"),
+    )
+    assert sup.balance_owed > Decimal("0.00")
+
+    svc.update_supplier_reminder(
+        sup.id,
+        payment_reminder_enabled=True,
+        payment_reminder_days=5,
+        next_reminder_date=date.today(),
+        reminder_note="Pay via NEFT",
+    )
+    due = svc.list_supplier_reminders(only_due=True)
+    assert any(r["supplier_id"] == sup.id and r["is_due"] for r in due)
+
+    # Marking reminded removes it from due table and schedules next cycle
+    svc.mark_supplier_reminded(sup.id)
+    assert sup.next_reminder_date == date.today() + timedelta(days=5)
+    assert all(r["supplier_id"] != sup.id for r in svc.list_supplier_reminders(only_due=True))
+
+    # Comes back on the next due date
+    future_due = svc.list_supplier_reminders(as_of_date=date.today() + timedelta(days=5), only_due=True)
+    assert any(r["supplier_id"] == sup.id for r in future_due)
+
+
+def test_custom_category_brand_and_free_unit(db_session):
+    svc = BillingService(db_session)
+    v = svc.create_product_with_variant(
+        name="Bridal Bangle Set",
+        category="Jewellery",
+        brand="Kalyan",
+        fabric="Gold Plated",
+        unit_type="BOX",
+        gst_rate=Decimal("3.00"),
+        sku="JWL-001",
+        barcode="899222",
+        size="2.4",
+        colour="Gold",
+        purchase_price=Decimal("400.00"),
+        selling_price=Decimal("750.00"),
+        stock_qty=Decimal("10.00"),
+    )
+    assert v.product.category == "Jewellery"
+    assert v.product.brand == "Kalyan"
+    assert v.product.unit_type == "BOX"
+
+
+def test_prevent_duplicate_or_excess_sales_return(db_session):
+    from app.services.billing_service import ReturnLineInput
+
+    svc = BillingService(db_session)
+    cust = svc.create_customer(name="Return Guard Cust", phone="9000099999")
+    v = svc.create_product_with_variant(
+        name="Silk Scarf",
+        category="Accessories",
+        brand="FabIndia",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        sku="SCF-01",
+        barcode="899333",
+        size="Free",
+        colour="Pink",
+        purchase_price=Decimal("300.00"),
+        selling_price=Decimal("500.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    inv = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00"))],
+        customer_id=cust.id,
+        paid_cash=Decimal("525.00"),
+    )
+    svc.create_sales_return(
+        invoice_id=inv.id,
+        returned_variant_id=v.id,
+        quantity=Decimal("1.00"),
+        return_type="RETURN_CREDIT",
+    )
+    assert svc.get_remaining_return_qty(inv.id, v.id) == Decimal("0.00")
+    with pytest.raises(ValueError, match="already been fully returned"):
+        svc.create_sales_return(
+            invoice_id=inv.id,
+            returned_variant_id=v.id,
+            quantity=Decimal("1.00"),
+            return_type="RETURN_CREDIT",
+        )
+    with pytest.raises(ValueError, match="already been fully returned"):
+        svc.create_multi_sales_return(
+            invoice_id=inv.id,
+            lines=[ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")],
+        )
+
+
+
+
+

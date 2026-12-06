@@ -603,7 +603,7 @@ def format_return_bill_html(
         <tbody>{''.join(rows_html)}</tbody>
       </table>
       <div style="margin-top: 14px; text-align: right; font-size: 11pt;">
-        <b>Store Credit Issued: Rs. {sales_return.refund_credit_amount:.2f}</b>
+        <b>{'Store Credit Issued' if (store and getattr(store, 'store_credit_enabled', False)) else 'Full Refund Given'}: Rs. {sales_return.refund_credit_amount:.2f}</b>
       </div>
     </body></html>
     """

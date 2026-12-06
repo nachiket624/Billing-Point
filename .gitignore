@@ -33,6 +33,8 @@ certs/
 
 # Generated exports, invoices & logs
 exports/
+logs/
+backups/
 *.log
 *.pdf
 *.xlsx

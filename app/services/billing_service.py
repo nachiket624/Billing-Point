@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import csv
+import io
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Iterable
 
@@ -156,6 +158,11 @@ class BillingService:
         email: str | None = None,
         address: str | None = None,
         gstin: str | None = None,
+        opening_udhaar: Decimal = Decimal("0.00"),
+        udhaar_reminder_enabled: bool = True,
+        udhaar_reminder_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
     ) -> Customer:
         customer = Customer(
             name=name.strip(),
@@ -163,6 +170,15 @@ class BillingService:
             email=email.strip() if email else None,
             address=address.strip() if address else None,
             gstin=gstin.strip() if gstin else None,
+            udhaar_balance=max(Decimal("0.00"), _q(opening_udhaar)),
+            udhaar_reminder_enabled=bool(udhaar_reminder_enabled),
+            udhaar_reminder_days=(
+                max(0, int(udhaar_reminder_days))
+                if udhaar_reminder_days is not None
+                else None
+            ),
+            next_reminder_date=next_reminder_date,
+            reminder_note=reminder_note.strip() if reminder_note and reminder_note.strip() else None,
         )
         self.session.add(customer)
         self.session.flush()
@@ -189,6 +205,11 @@ class BillingService:
         email: str | None = None,
         address: str | None = None,
         gstin: str | None = None,
+        udhaar_balance: Decimal | None = None,
+        udhaar_reminder_enabled: bool | None = None,
+        udhaar_reminder_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
     ) -> Customer:
         customer = self.session.get(Customer, customer_id)
         if not customer:
@@ -201,6 +222,16 @@ class BillingService:
         if address is not None:
             customer.address = address.strip() if address else None
         customer.gstin = gstin.strip() if gstin else None
+        if udhaar_balance is not None:
+            customer.udhaar_balance = max(Decimal("0.00"), _q(udhaar_balance))
+        if udhaar_reminder_enabled is not None:
+            customer.udhaar_reminder_enabled = bool(udhaar_reminder_enabled)
+        if udhaar_reminder_days is not None:
+            customer.udhaar_reminder_days = max(0, int(udhaar_reminder_days))
+        if next_reminder_date is not None:
+            customer.next_reminder_date = next_reminder_date
+        if reminder_note is not None:
+            customer.reminder_note = reminder_note.strip() if reminder_note.strip() else None
         self.session.flush()
         record_change(
             self.session,
@@ -215,6 +246,94 @@ class BillingService:
             actor=self.actor,
         )
         return customer
+
+    @staticmethod
+    def customer_csv_template() -> str:
+        """Return a ready-to-fill CSV template for importing customers with opening Udhaar."""
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["name", "phone", "gstin", "opening_udhaar", "email", "address"])
+        writer.writerow(
+            ["Ramesh Kumar", "9876543210", "", "1500.00", "ramesh@example.com", "Main Market"]
+        )
+        return buf.getvalue()
+
+    def import_customers_csv(self, csv_text: str) -> dict[str, object]:
+        """Import customers and opening Udhaar balances from CSV (auto-mapping IDs)."""
+        cleaned = csv_text.lstrip("\ufeff").strip()
+        if not cleaned:
+            raise ValueError("CSV file is empty.")
+        reader = csv.DictReader(io.StringIO(cleaned))
+        if not reader.fieldnames:
+            raise ValueError("CSV header row is missing.")
+
+        existing_by_phone = {
+            c.phone.strip(): c for c in self.list_customers() if c.phone
+        }
+        created = 0
+        updated = 0
+        skipped = 0
+        errors: list[str] = []
+
+        for row_num, raw_row in enumerate(reader, start=2):
+            norm = {
+                (k or "").strip().lower().replace(" ", "_"): (v or "").strip()
+                for k, v in raw_row.items()
+            }
+            name = norm.get("name") or norm.get("customer_name") or ""
+            phone = norm.get("phone") or norm.get("mobile") or norm.get("mobile_number") or ""
+            if not name or not phone:
+                skipped += 1
+                errors.append(f"Row {row_num}: missing name or phone")
+                continue
+
+            gstin = norm.get("gstin") or None
+            email = norm.get("email") or None
+            address = norm.get("address") or None
+            raw_udh = (
+                norm.get("opening_udhaar")
+                or norm.get("udhaar")
+                or norm.get("udhaar_balance")
+                or norm.get("balance")
+                or "0"
+            )
+            try:
+                udh_val = max(Decimal("0.00"), _q(Decimal(raw_udh.replace(",", ""))))
+            except Exception:
+                skipped += 1
+                errors.append(f"Row {row_num}: invalid udhaar '{raw_udh}'")
+                continue
+
+            if phone in existing_by_phone:
+                cust = existing_by_phone[phone]
+                self.update_customer(
+                    cust.id,
+                    name=name,
+                    phone=phone,
+                    email=email if email is not None else cust.email,
+                    address=address if address is not None else cust.address,
+                    gstin=gstin if gstin is not None else cust.gstin,
+                    udhaar_balance=udh_val,
+                )
+                updated += 1
+            else:
+                cust = self.create_customer(
+                    name=name,
+                    phone=phone,
+                    email=email,
+                    address=address,
+                    gstin=gstin,
+                    opening_udhaar=udh_val,
+                )
+                existing_by_phone[phone] = cust
+                created += 1
+
+        return {
+            "created": created,
+            "updated": updated,
+            "skipped": skipped,
+            "errors": errors[:10],
+        }
 
     def record_udhaar_payment(
         self,
@@ -1088,6 +1207,42 @@ class BillingService:
         )
         return self.session.scalar(stmt)
 
+    def get_returned_qty_map(self, invoice_id: int) -> dict[int, Decimal]:
+        """Return total already-returned quantity per variant_id for an invoice."""
+        existing_returns = list(
+            self.session.scalars(
+                select(SalesReturn)
+                .where(SalesReturn.invoice_id == invoice_id)
+                .options(selectinload(SalesReturn.items))
+            )
+        )
+        returned_map: dict[int, Decimal] = {}
+        for sr in existing_returns:
+            if sr.items:
+                for item in sr.items:
+                    returned_map[item.variant_id] = _q(
+                        returned_map.get(item.variant_id, Decimal("0.00")) + item.quantity
+                    )
+            elif sr.returned_variant_id is not None:
+                returned_map[sr.returned_variant_id] = _q(
+                    returned_map.get(sr.returned_variant_id, Decimal("0.00")) + sr.quantity
+                )
+        return returned_map
+
+    def get_remaining_return_qty(self, invoice_id: int, variant_id: int) -> Decimal:
+        """Return remaining returnable quantity for a variant on an invoice."""
+        invoice = self.get_invoice(invoice_id)
+        if not invoice:
+            return Decimal("0.00")
+        sold_qty = sum(
+            (_q(i.quantity) for i in invoice.items if i.variant_id == variant_id),
+            Decimal("0.00"),
+        )
+        prev_returned = self.get_returned_qty_map(invoice_id).get(
+            variant_id, Decimal("0.00")
+        )
+        return max(Decimal("0.00"), _q(sold_qty - prev_returned))
+
     def create_multi_sales_return(
         self,
         *,
@@ -1101,25 +1256,47 @@ class BillingService:
         if not invoice:
             raise ValueError(f"Invoice {invoice_id} not found")
 
+        store = self.get_store_settings()
+        gst_enabled = bool(store.gst_enabled)
+        credit_enabled = bool(getattr(store, "store_credit_enabled", False))
+        already_returned = self.get_returned_qty_map(invoice_id)
+        batch_returned: dict[int, Decimal] = {}
         return_items: list[SalesReturnItem] = []
         total_credit = Decimal("0.00")
         actions_used: set[str] = set()
 
         for line in lines:
-            ret_variant = self.session.get(ProductVariant, line.returned_variant_id)
+            ret_variant = self.session.scalar(
+                select(ProductVariant)
+                .where(ProductVariant.id == line.returned_variant_id)
+                .options(selectinload(ProductVariant.product))
+            )
             if not ret_variant:
                 raise ValueError(f"Returned variant {line.returned_variant_id} not found")
             qty = _q(line.quantity)
             if qty <= 0:
                 raise ValueError("Return quantity must be positive")
-            matching_item = next(
-                (i for i in invoice.items if i.variant_id == line.returned_variant_id),
-                None,
-            )
-            if not matching_item:
+            matching_items = [
+                i for i in invoice.items if i.variant_id == line.returned_variant_id
+            ]
+            if not matching_items:
                 raise ValueError(
                     f"Variant {ret_variant.barcode} does not belong to {invoice.invoice_number}"
                 )
+            matching_item = matching_items[0]
+            sold_qty = sum((_q(i.quantity) for i in matching_items), Decimal("0.00"))
+            prev_ret = already_returned.get(line.returned_variant_id, Decimal("0.00"))
+            in_batch = batch_returned.get(line.returned_variant_id, Decimal("0.00"))
+            remaining = _q(sold_qty - prev_ret - in_batch)
+            if remaining <= 0:
+                raise ValueError(
+                    f"{ret_variant.product.name} ({ret_variant.barcode}) has already been fully returned on {invoice.invoice_number}."
+                )
+            if qty > remaining:
+                raise ValueError(
+                    f"Cannot return {qty} of {ret_variant.product.name}; only {remaining} remaining on {invoice.invoice_number}."
+                )
+            batch_returned[line.returned_variant_id] = _q(in_batch + qty)
 
             unit_effective = _q(matching_item.line_total / matching_item.quantity)
             refund_amount = _q(unit_effective * qty)
@@ -1142,8 +1319,14 @@ class BillingService:
                         f"Insufficient stock for exchange variant {ex_variant.barcode}"
                     )
                 ex_variant.stock_qty = _q(ex_variant.stock_qty - qty)
-                ex_gst = _q(
-                    ex_variant.selling_price * ex_variant.product.gst_rate / Decimal("100")
+                ex_gst = (
+                    _q(
+                        ex_variant.selling_price
+                        * ex_variant.product.gst_rate
+                        / Decimal("100")
+                    )
+                    if gst_enabled
+                    else Decimal("0.00")
                 )
                 exchange_amount = _q((ex_variant.selling_price + ex_gst) * qty)
                 diff = _q(refund_amount - exchange_amount)
@@ -1165,7 +1348,7 @@ class BillingService:
                 )
             )
 
-        if total_credit > 0:
+        if total_credit > 0 and credit_enabled:
             invoice.customer.store_credit_balance = _q(
                 invoice.customer.store_credit_balance + total_credit
             )
@@ -1267,6 +1450,13 @@ class BillingService:
         show_udhaar_history: bool = True,
         udhaar_history_limit: int = 3,
         gst_enabled: bool = True,
+        store_credit_enabled: bool = False,
+        udhaar_reminder_enabled: bool = True,
+        udhaar_reminder_days: int = 7,
+        udhaar_reminder_min_amount: Decimal = Decimal("0.00"),
+        udhaar_reminder_message: str | None = None,
+        supplier_reminder_enabled: bool = True,
+        supplier_reminder_days: int = 7,
         default_printer_name: str | None = None,
     ) -> StoreSettings:
         row = self.get_store_settings()
@@ -1287,6 +1477,20 @@ class BillingService:
         row.show_udhaar_history = bool(show_udhaar_history)
         row.udhaar_history_limit = max(1, min(20, int(udhaar_history_limit)))
         row.gst_enabled = bool(gst_enabled)
+        row.store_credit_enabled = bool(store_credit_enabled)
+        row.udhaar_reminder_enabled = bool(udhaar_reminder_enabled)
+        row.udhaar_reminder_days = max(0, min(365, int(udhaar_reminder_days)))
+        row.udhaar_reminder_min_amount = max(
+            Decimal("0.00"), _q(Decimal(str(udhaar_reminder_min_amount or 0)))
+        )
+        if udhaar_reminder_message is not None:
+            row.udhaar_reminder_message = (
+                udhaar_reminder_message.strip()
+                if udhaar_reminder_message.strip()
+                else None
+            )
+        row.supplier_reminder_enabled = bool(supplier_reminder_enabled)
+        row.supplier_reminder_days = max(0, min(365, int(supplier_reminder_days)))
         row.default_printer_name = (
             default_printer_name.strip()
             if default_printer_name and default_printer_name.strip()
@@ -1341,3 +1545,318 @@ class BillingService:
             .limit(1)
         )
         return (latest or 0) + 1
+
+    def update_customer_reminder(
+        self,
+        customer_id: int,
+        *,
+        udhaar_reminder_enabled: bool = True,
+        udhaar_reminder_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
+        clear_next_date: bool = False,
+    ) -> Customer:
+        """Configure customer-level (user-level) Udhaar reminder preferences."""
+        customer = self.session.get(Customer, customer_id)
+        if not customer:
+            raise ValueError(f"Customer {customer_id} not found")
+        prev = customer.to_snapshot()
+        customer.udhaar_reminder_enabled = bool(udhaar_reminder_enabled)
+        customer.udhaar_reminder_days = (
+            max(0, min(365, int(udhaar_reminder_days)))
+            if udhaar_reminder_days is not None
+            else None
+        )
+        if clear_next_date:
+            customer.next_reminder_date = None
+        elif next_reminder_date is not None:
+            customer.next_reminder_date = next_reminder_date
+        customer.reminder_note = (
+            reminder_note.strip() if reminder_note and reminder_note.strip() else None
+        )
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="customer",
+            entity_id=customer.id,
+            document_ref=f"CUST-{customer.id:04d}",
+            version=self._next_log_version("customer", customer.id),
+            action="UPDATE",
+            summary=f"Updated Udhaar reminder settings for '{customer.name}'",
+            previous_snapshot=prev,
+            new_snapshot=customer.to_snapshot(),
+            actor=self.actor,
+        )
+        return customer
+
+    def mark_udhaar_reminded(
+        self,
+        customer_id: int,
+        *,
+        snooze_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
+    ) -> Customer:
+        """Record that an Udhaar reminder was sent and schedule the next reminder date."""
+        customer = self.session.get(Customer, customer_id)
+        if not customer:
+            raise ValueError(f"Customer {customer_id} not found")
+        store = self.get_store_settings()
+        prev = customer.to_snapshot()
+        now = datetime.now()
+        customer.last_reminded_at = now
+        if next_reminder_date is not None:
+            customer.next_reminder_date = next_reminder_date
+        else:
+            days = (
+                max(1, int(snooze_days))
+                if snooze_days is not None
+                else (
+                    customer.udhaar_reminder_days
+                    if customer.udhaar_reminder_days is not None
+                    else max(1, int(store.udhaar_reminder_days))
+                )
+            )
+            customer.next_reminder_date = now.date() + timedelta(days=days)
+        if reminder_note is not None:
+            customer.reminder_note = (
+                reminder_note.strip() if reminder_note.strip() else None
+            )
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="customer",
+            entity_id=customer.id,
+            document_ref=f"CUST-{customer.id:04d}",
+            version=self._next_log_version("customer", customer.id),
+            action="UPDATE",
+            summary=(
+                f"Marked Udhaar reminded for '{customer.name}'; "
+                f"next reminder {customer.next_reminder_date}"
+            ),
+            previous_snapshot=prev,
+            new_snapshot=customer.to_snapshot(),
+            actor=self.actor,
+        )
+        return customer
+
+    def list_udhaar_reminders(
+        self,
+        *,
+        as_of_date: date | None = None,
+        only_due: bool = True,
+    ) -> list[dict]:
+        """Return pending Udhaar reminders respecting store-level and customer-level settings."""
+        store = self.get_store_settings()
+        if not store.udhaar_reminder_enabled:
+            return []
+        today = as_of_date or date.today()
+        min_amt = _q(Decimal(str(store.udhaar_reminder_min_amount or 0)))
+        customers = self.session.scalars(
+            select(Customer)
+            .where(Customer.udhaar_balance > Decimal("0.00"))
+            .order_by(desc(Customer.udhaar_balance), Customer.name)
+        )
+        rows: list[dict] = []
+        for cust in customers:
+            if not cust.udhaar_reminder_enabled:
+                continue
+            if cust.udhaar_balance < min_amt:
+                continue
+            effective_days = (
+                int(cust.udhaar_reminder_days)
+                if cust.udhaar_reminder_days is not None
+                else int(store.udhaar_reminder_days)
+            )
+            if cust.next_reminder_date is not None:
+                due_date = cust.next_reminder_date
+            else:
+                ref_dt = (
+                    cust.last_reminded_at.date()
+                    if cust.last_reminded_at is not None
+                    else (cust.created_at.date() if cust.created_at else today)
+                )
+                due_date = ref_dt + timedelta(days=max(0, effective_days))
+            is_due = due_date <= today
+            if only_due and not is_due:
+                continue
+            days_until = (due_date - today).days
+            rows.append(
+                {
+                    "customer_id": cust.id,
+                    "name": cust.name,
+                    "phone": cust.phone,
+                    "udhaar_balance": float(cust.udhaar_balance),
+                    "effective_days": effective_days,
+                    "custom_days": cust.udhaar_reminder_days,
+                    "due_date": due_date.isoformat(),
+                    "is_due": is_due,
+                    "days_until": days_until,
+                    "status": "DUE" if is_due else f"In {days_until}d",
+                    "last_reminded_at": (
+                        cust.last_reminded_at.strftime("%Y-%m-%d %H:%M")
+                        if cust.last_reminded_at
+                        else None
+                    ),
+                    "reminder_note": cust.reminder_note,
+                    "udhaar_reminder_enabled": bool(cust.udhaar_reminder_enabled),
+                }
+            )
+        rows.sort(key=lambda r: (0 if r["is_due"] else 1, r["due_date"], -r["udhaar_balance"]))
+        return rows
+
+    def update_supplier_reminder(
+        self,
+        supplier_id: int,
+        *,
+        payment_reminder_enabled: bool = True,
+        payment_reminder_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
+        clear_next_date: bool = False,
+    ) -> Supplier:
+        """Configure supplier-level purchase payment reminder preferences."""
+        supplier = self.session.get(Supplier, supplier_id)
+        if not supplier:
+            raise ValueError(f"Supplier {supplier_id} not found")
+        prev = supplier.to_snapshot()
+        supplier.payment_reminder_enabled = bool(payment_reminder_enabled)
+        supplier.payment_reminder_days = (
+            max(0, min(365, int(payment_reminder_days)))
+            if payment_reminder_days is not None
+            else None
+        )
+        if clear_next_date:
+            supplier.next_reminder_date = None
+        elif next_reminder_date is not None:
+            supplier.next_reminder_date = next_reminder_date
+        supplier.reminder_note = (
+            reminder_note.strip() if reminder_note and reminder_note.strip() else None
+        )
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="supplier",
+            entity_id=supplier.id,
+            document_ref=f"SUP-{supplier.id:04d}",
+            version=self._next_log_version("supplier", supplier.id),
+            action="UPDATE",
+            summary=f"Updated payment reminder settings for '{supplier.name}'",
+            previous_snapshot=prev,
+            new_snapshot=supplier.to_snapshot(),
+            actor=self.actor,
+        )
+        return supplier
+
+    def mark_supplier_reminded(
+        self,
+        supplier_id: int,
+        *,
+        snooze_days: int | None = None,
+        next_reminder_date: date | None = None,
+        reminder_note: str | None = None,
+    ) -> Supplier:
+        """Record that a supplier payment reminder was handled and move to the next cycle."""
+        supplier = self.session.get(Supplier, supplier_id)
+        if not supplier:
+            raise ValueError(f"Supplier {supplier_id} not found")
+        store = self.get_store_settings()
+        prev = supplier.to_snapshot()
+        now = datetime.now()
+        supplier.last_reminded_at = now
+        if next_reminder_date is not None:
+            supplier.next_reminder_date = next_reminder_date
+        else:
+            days = (
+                max(1, int(snooze_days))
+                if snooze_days is not None
+                else (
+                    supplier.payment_reminder_days
+                    if supplier.payment_reminder_days is not None
+                    else max(1, int(store.supplier_reminder_days))
+                )
+            )
+            supplier.next_reminder_date = now.date() + timedelta(days=days)
+        if reminder_note is not None:
+            supplier.reminder_note = (
+                reminder_note.strip() if reminder_note.strip() else None
+            )
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="supplier",
+            entity_id=supplier.id,
+            document_ref=f"SUP-{supplier.id:04d}",
+            version=self._next_log_version("supplier", supplier.id),
+            action="UPDATE",
+            summary=(
+                f"Marked payment reminded for supplier '{supplier.name}'; "
+                f"next reminder {supplier.next_reminder_date}"
+            ),
+            previous_snapshot=prev,
+            new_snapshot=supplier.to_snapshot(),
+            actor=self.actor,
+        )
+        return supplier
+
+    def list_supplier_reminders(
+        self,
+        *,
+        as_of_date: date | None = None,
+        only_due: bool = True,
+    ) -> list[dict]:
+        """Return supplier/purchase payment reminders respecting store & supplier settings."""
+        store = self.get_store_settings()
+        if not store.supplier_reminder_enabled:
+            return []
+        today = as_of_date or date.today()
+        suppliers = self.session.scalars(
+            select(Supplier)
+            .where(Supplier.balance_owed > Decimal("0.00"))
+            .order_by(desc(Supplier.balance_owed), Supplier.name)
+        )
+        rows: list[dict] = []
+        for sup in suppliers:
+            if not sup.payment_reminder_enabled:
+                continue
+            effective_days = (
+                int(sup.payment_reminder_days)
+                if sup.payment_reminder_days is not None
+                else int(store.supplier_reminder_days)
+            )
+            if sup.next_reminder_date is not None:
+                due_date = sup.next_reminder_date
+            else:
+                ref_dt = (
+                    sup.last_reminded_at.date()
+                    if sup.last_reminded_at is not None
+                    else (sup.created_at.date() if sup.created_at else today)
+                )
+                due_date = ref_dt + timedelta(days=max(0, effective_days))
+            is_due = due_date <= today
+            if only_due and not is_due:
+                continue
+            days_until = (due_date - today).days
+            rows.append(
+                {
+                    "supplier_id": sup.id,
+                    "name": sup.name,
+                    "phone": sup.phone,
+                    "balance_owed": float(sup.balance_owed),
+                    "effective_days": effective_days,
+                    "custom_days": sup.payment_reminder_days,
+                    "due_date": due_date.isoformat(),
+                    "is_due": is_due,
+                    "days_until": days_until,
+                    "status": "DUE" if is_due else f"In {days_until}d",
+                    "last_reminded_at": (
+                        sup.last_reminded_at.strftime("%Y-%m-%d %H:%M")
+                        if sup.last_reminded_at
+                        else None
+                    ),
+                    "reminder_note": sup.reminder_note,
+                    "payment_reminder_enabled": bool(sup.payment_reminder_enabled),
+                }
+            )
+        rows.sort(key=lambda r: (0 if r["is_due"] else 1, r["due_date"], -r["balance_owed"]))
+        return rows

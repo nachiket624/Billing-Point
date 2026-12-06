@@ -52,18 +52,29 @@ services:
       context: .
       dockerfile: docker/Dockerfile
     container_name: billing_point_web
+    restart: unless-stopped
     depends_on:
       mysql:
         condition: service_healthy
     environment:
       APP_NAME: ${APP_NAME:-Billing Point}
-      APP_ENV: ${APP_ENV:-development}
+      APP_ENV: ${APP_ENV:-production}
       APP_ACTOR: ${APP_ACTOR:-web-pos}
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      DB_NAME: ${DB_NAME:-billing_point}
+      DB_USER: ${DB_USER:-billing_user}
+      DB_PASSWORD: ${DB_PASSWORD:-billing_pass}
       DATABASE_URL: mysql+pymysql://${DB_USER:-billing_user}:${DB_PASSWORD:-billing_pass}@mysql:3306/${DB_NAME:-billing_point}?charset=utf8mb4
+      LOG_DIR: /app/logs
+      WEB_LOG_DIR: /app/logs/web
+      BACKUP_DIR: /app/backups
     ports:
-      - "8000:8000"
+      - "${WEB_PORT:-8000}:8000"
     volumes:
       - .:/app
+      - ./logs:/app/logs
+      - ./backups:/app/backups
     command: ["uvicorn", "web.server:app", "--host", "0.0.0.0", "--port", "8000"]
 
 volumes:

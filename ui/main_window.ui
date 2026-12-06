@@ -112,6 +112,17 @@
          </layout>
         </item>
         <item>
+         <widget class="QScrollArea" name="scrollArea_dashboard">
+          <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+          <property name="widgetResizable"><bool>true</bool></property>
+          <widget class="QWidget" name="scrollAreaWidgetContents_dashboard">
+           <layout class="QVBoxLayout" name="verticalLayout_dashScroll">
+            <property name="spacing"><number>14</number></property>
+            <property name="leftMargin"><number>0</number></property>
+            <property name="topMargin"><number>0</number></property>
+            <property name="rightMargin"><number>6</number></property>
+            <property name="bottomMargin"><number>8</number></property>
+        <item>
          <layout class="QHBoxLayout" name="horizontalLayout_dashKpis">
           <property name="spacing"><number>12</number></property>
           <item>
@@ -194,6 +205,7 @@
              </item>
              <item>
               <widget class="QTableWidget" name="tblDashLowStock">
+               <property name="minimumSize"><size><width>0</width><height>350</height></size></property>
                <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
                <column><property name="text"><string>Barcode</string></property></column>
                <column><property name="text"><string>Product</string></property></column>
@@ -222,6 +234,7 @@
              </item>
              <item>
               <widget class="QTableWidget" name="tblDashRecentInvoices">
+               <property name="minimumSize"><size><width>0</width><height>350</height></size></property>
                <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
                <column><property name="text"><string>Invoice #</string></property></column>
                <column><property name="text"><string>Customer</string></property></column>
@@ -245,6 +258,7 @@
              </item>
              <item>
               <widget class="QTableWidget" name="tblDashRecentChanges">
+               <property name="minimumSize"><size><width>0</width><height>350</height></size></property>
                <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
                <column><property name="text"><string>Timestamp</string></property></column>
                <column><property name="text"><string>Entity</string></property></column>
@@ -257,6 +271,64 @@
            </widget>
           </item>
          </layout>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardDashUdhaarReminders">
+          <layout class="QVBoxLayout" name="verticalLayout_dUdhRem">
+           <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_dUdhRemHdr">
+             <item><widget class="QLabel" name="lblDashUdhaarRemTitle"><property name="text"><string>Udhaar Payment Reminders</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_dUdhRem"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnDashMarkReminded"><property name="text"><string>Mark Reminded</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblDashUdhaarReminders">
+             <property name="minimumSize"><size><width>0</width><height>350</height></size></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Reminded</string></property></column>
+             <column><property name="text"><string>Customer</string></property></column>
+             <column><property name="text"><string>Phone</string></property></column>
+             <column><property name="text"><string>Pending Udhaar</string></property></column>
+             <column><property name="text"><string>Due Date</string></property></column>
+             <column><property name="text"><string>Status</string></property></column>
+             <column><property name="text"><string>Note</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardDashSupplierReminders">
+          <layout class="QVBoxLayout" name="verticalLayout_dSupRem">
+           <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_dSupRemHdr">
+             <item><widget class="QLabel" name="lblDashSupRemTitle"><property name="text"><string>Purchase / Supplier Payment Reminders</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_dSupRem"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnDashMarkSupReminded"><property name="text"><string>Mark Reminded</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblDashSupplierReminders">
+             <property name="minimumSize"><size><width>0</width><height>350</height></size></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Reminded</string></property></column>
+             <column><property name="text"><string>Supplier</string></property></column>
+             <column><property name="text"><string>Phone</string></property></column>
+             <column><property name="text"><string>Payable Balance</string></property></column>
+             <column><property name="text"><string>Due Date</string></property></column>
+             <column><property name="text"><string>Status</string></property></column>
+             <column><property name="text"><string>Note</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+           </layout>
+          </widget>
+         </widget>
         </item>
        </layout>
       </widget>
@@ -471,7 +543,6 @@
               <layout class="QHBoxLayout" name="horizontalLayout_posActions">
                <item><widget class="QPushButton" name="btnPosThermal"><property name="text"><string>Preview</string></property></widget></item>
                <item><widget class="QPushButton" name="btnPosPrintDirect"><property name="text"><string>Print</string></property></widget></item>
-               <item><widget class="QPushButton" name="btnPosWhatsApp"><property name="text"><string>WhatsApp</string></property></widget></item>
                <item><widget class="QPushButton" name="btnPosClear"><property name="text"><string>Clear</string></property></widget></item>
               </layout>
              </item>
@@ -505,20 +576,27 @@
            <item row="0" column="1"><widget class="QLineEdit" name="txtInvName"><property name="placeholderText"><string>Product Name *</string></property></widget></item>
            <item row="0" column="2">
             <widget class="QComboBox" name="cmbInvCategory">
+             <property name="editable"><bool>true</bool></property>
              <item><property name="text"><string>Saree</string></property></item>
              <item><property name="text"><string>Suit</string></property></item>
              <item><property name="text"><string>Shirt</string></property></item>
              <item><property name="text"><string>Jeans</string></property></item>
              <item><property name="text"><string>Kids Wear</string></property></item>
              <item><property name="text"><string>Fabric</string></property></item>
+             <item><property name="text"><string>Jewellery</string></property></item>
+             <item><property name="text"><string>Makeup</string></property></item>
+             <item><property name="text"><string>Cosmetics</string></property></item>
+             <item><property name="text"><string>Bangles</string></property></item>
+             <item><property name="text"><string>Accessories</string></property></item>
+             <item><property name="text"><string>Footwear</string></property></item>
             </widget>
            </item>
-           <item row="0" column="3"><widget class="QLineEdit" name="txtInvBrand"><property name="placeholderText"><string>Brand</string></property></widget></item>
-           <item row="0" column="4"><widget class="QLineEdit" name="txtInvFabric"><property name="placeholderText"><string>Fabric (Silk/Cotton)</string></property></widget></item>
+           <item row="0" column="3"><widget class="QLineEdit" name="txtInvBrand"><property name="placeholderText"><string>Brand (Pick or type new)</string></property></widget></item>
+           <item row="0" column="4"><widget class="QLineEdit" name="txtInvFabric"><property name="placeholderText"><string>Fabric / Material</string></property></widget></item>
            <item row="1" column="0">
-            <widget class="QComboBox" name="cmbInvUnit">
-             <item><property name="text"><string>PCS</string></property></item>
-             <item><property name="text"><string>METRE</string></property></item>
+            <widget class="QLineEdit" name="txtInvUnit">
+             <property name="text"><string>PCS</string></property>
+             <property name="placeholderText"><string>Unit (PCS, METRE, GM, ML, BOX...)</string></property>
             </widget>
            </item>
            <item row="1" column="1">
@@ -648,6 +726,21 @@
               <item><widget class="QLineEdit" name="txtSupPayRef"><property name="placeholderText"><string>Ref / UTR / Bank / Where Paid</string></property></widget></item>
               <item><widget class="QLineEdit" name="txtSupPayNotes"><property name="placeholderText"><string>Notes</string></property></widget></item>
               <item><widget class="QPushButton" name="btnRecordSupPay"><property name="text"><string>Record Settlement</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameSupReminderRow">
+             <layout class="QHBoxLayout" name="horizontalLayout_supReminder">
+              <property name="leftMargin"><number>10</number></property><property name="topMargin"><number>8</number></property><property name="rightMargin"><number>10</number></property><property name="bottomMargin"><number>8</number></property>
+              <item><widget class="QLabel" name="lblSupRemTitle"><property name="text"><string>Supplier Payment Reminder:</string></property></widget></item>
+              <item><widget class="QComboBox" name="cmbSupRemSupplier"/></item>
+              <item><widget class="QCheckBox" name="chkSupReminderEnabled"><property name="text"><string>Remind Payment</string></property><property name="checked"><bool>true</bool></property></widget></item>
+              <item><widget class="QSpinBox" name="spnSupReminderDays"><property name="minimum"><number>-1</number></property><property name="maximum"><number>365</number></property><property name="value"><number>-1</number></property><property name="specialValueText"><string>Store Default</string></property><property name="suffix"><string> d</string></property></widget></item>
+              <item><widget class="QCheckBox" name="chkSupUseNextDate"><property name="text"><string>Next Date:</string></property></widget></item>
+              <item><widget class="QDateEdit" name="dateSupNextReminder"><property name="calendarPopup"><bool>true</bool></property><property name="enabled"><bool>false</bool></property></widget></item>
+              <item><widget class="QLineEdit" name="txtSupReminderNote"><property name="placeholderText"><string>Reminder Note (e.g. Pay bill by Friday)</string></property></widget></item>
+              <item><widget class="QPushButton" name="btnSaveSupReminder"><property name="text"><string>Save Reminder</string></property></widget></item>
              </layout>
             </widget>
            </item>
@@ -830,17 +923,51 @@
              <item><widget class="QPushButton" name="btnSegAddCust"><property name="text"><string>Add New Customer</string></property></widget></item>
              <item><widget class="QPushButton" name="btnSegSettleUdhaar"><property name="text"><string>Settle Udhaar</string></property></widget></item>
              <item><spacer name="horizontalSpacer_custSeg"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QLabel" name="lblCustEditingBanner"><property name="text"><string>Mode: Adding New Customer</string></property></widget></item>
             </layout>
            </item>
            <item>
             <widget class="QFrame" name="frameAddCustRow">
-             <layout class="QHBoxLayout" name="horizontalLayout_addCust">
+             <layout class="QGridLayout" name="gridLayout_addCust">
+              <property name="horizontalSpacing"><number>10</number></property>
+              <property name="verticalSpacing"><number>4</number></property>
               <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
-              <item><widget class="QLineEdit" name="txtCustName"><property name="placeholderText"><string>Customer Name *</string></property></widget></item>
-              <item><widget class="QLineEdit" name="txtCustPhone"><property name="placeholderText"><string>Mobile Number *</string></property></widget></item>
-              <item><widget class="QLineEdit" name="txtCustGstin"><property name="placeholderText"><string>GSTIN (Optional)</string></property></widget></item>
-              <item><widget class="QPushButton" name="btnAddCustomer"><property name="text"><string>Add Customer</string></property></widget></item>
-              <item><widget class="QPushButton" name="btnUpdateCustomer"><property name="text"><string>Update Customer</string></property></widget></item>
+              <item row="0" column="0"><widget class="QLabel" name="lblCustNameFld"><property name="text"><string>Customer Name *</string></property></widget></item>
+              <item row="0" column="1"><widget class="QLabel" name="lblCustPhoneFld"><property name="text"><string>Mobile Number *</string></property></widget></item>
+              <item row="0" column="2"><widget class="QLabel" name="lblCustGstinFld"><property name="text"><string>GSTIN (Optional)</string></property></widget></item>
+              <item row="0" column="3"><widget class="QLabel" name="lblCustUdhaarFld"><property name="text"><string>Udhaar Balance (Rs.)</string></property></widget></item>
+              <item row="1" column="0"><widget class="QLineEdit" name="txtCustName"><property name="placeholderText"><string>Enter customer name</string></property></widget></item>
+              <item row="1" column="1"><widget class="QLineEdit" name="txtCustPhone"><property name="placeholderText"><string>10-digit mobile</string></property></widget></item>
+              <item row="1" column="2"><widget class="QLineEdit" name="txtCustGstin"><property name="placeholderText"><string>Optional GSTIN</string></property></widget></item>
+              <item row="1" column="3"><widget class="QDoubleSpinBox" name="spnCustOpeningUdhaar"><property name="prefix"><string>Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+              <item row="1" column="4"><widget class="QPushButton" name="btnAddCustomer"><property name="text"><string>+ Add Customer</string></property></widget></item>
+              <item row="1" column="5"><widget class="QPushButton" name="btnUpdateCustomer"><property name="text"><string>Save Changes</string></property></widget></item>
+              <item row="1" column="6"><widget class="QPushButton" name="btnCancelCustEdit"><property name="text"><string>Cancel</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameCustReminderRow">
+             <layout class="QVBoxLayout" name="verticalLayout_custRemPanel">
+              <property name="spacing"><number>6</number></property>
+              <property name="leftMargin"><number>12</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>10</number></property>
+              <item><widget class="QLabel" name="lblCustRemSectionTitle"><property name="text"><string>Customer-Level Udhaar Reminder (Overrides Store Default for this Customer)</string></property></widget></item>
+              <item>
+               <layout class="QGridLayout" name="gridLayout_custReminder">
+                <property name="horizontalSpacing"><number>10</number></property>
+                <property name="verticalSpacing"><number>4</number></property>
+                <item row="0" column="0"><widget class="QLabel" name="lblCustRemToggleFld"><property name="text"><string>Reminder Status</string></property></widget></item>
+                <item row="0" column="1"><widget class="QLabel" name="lblCustRemIntervalFld"><property name="text"><string>Interval (Days)</string></property></widget></item>
+                <item row="0" column="2" colspan="2"><widget class="QLabel" name="lblCustRemNextDateFld"><property name="text"><string>Next Reminder Date</string></property></widget></item>
+                <item row="0" column="4"><widget class="QLabel" name="lblCustRemNoteFld"><property name="text"><string>Reminder Note</string></property></widget></item>
+                <item row="1" column="0"><widget class="QCheckBox" name="chkCustReminderEnabled"><property name="text"><string>Remind Udhaar</string></property><property name="checked"><bool>true</bool></property></widget></item>
+                <item row="1" column="1"><widget class="QSpinBox" name="spnCustReminderDays"><property name="minimum"><number>-1</number></property><property name="maximum"><number>365</number></property><property name="value"><number>-1</number></property><property name="specialValueText"><string>Store Default</string></property><property name="suffix"><string> d</string></property></widget></item>
+                <item row="1" column="2"><widget class="QCheckBox" name="chkCustUseNextDate"><property name="text"><string>Specific Date</string></property></widget></item>
+                <item row="1" column="3"><widget class="QDateEdit" name="dateCustNextReminder"><property name="calendarPopup"><bool>true</bool></property><property name="enabled"><bool>false</bool></property></widget></item>
+                <item row="1" column="4"><widget class="QLineEdit" name="txtCustReminderNote"><property name="placeholderText"><string>e.g. Promised to pay on Friday</string></property></widget></item>
+                <item row="1" column="5"><widget class="QPushButton" name="btnSaveCustReminder"><property name="text"><string>Save Reminder</string></property></widget></item>
+               </layout>
+              </item>
              </layout>
             </widget>
            </item>
@@ -890,6 +1017,7 @@
              <column><property name="text"><string>Mobile</string></property></column>
              <column><property name="text"><string>Udhaar Balance</string></property></column>
              <column><property name="text"><string>Store Credit</string></property></column>
+             <column><property name="text"><string>Reminder</string></property></column>
              <column><property name="text"><string>Action</string></property></column>
             </widget>
            </item>
@@ -1177,14 +1305,36 @@
       <!-- PAGE 8: STORE SETTINGS -->
       <widget class="QWidget" name="pageSettings">
        <layout class="QVBoxLayout" name="verticalLayout_settingsPage">
-        <property name="spacing"><number>14</number></property>
+        <property name="spacing"><number>12</number></property>
         <property name="leftMargin"><number>20</number></property>
         <property name="topMargin"><number>18</number></property>
         <property name="rightMargin"><number>20</number></property>
         <property name="bottomMargin"><number>18</number></property>
         <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Store Profile &amp; Invoice Settings</string></property></widget></item>
         <item>
-         <widget class="QFrame" name="cardSettingsProfile">
+         <layout class="QHBoxLayout" name="horizontalLayout_settingsTabs">
+          <property name="spacing"><number>8</number></property>
+          <item><widget class="QPushButton" name="btnSetTabStore"><property name="text"><string>Store &amp; Invoice</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnSetTabReminders"><property name="text"><string>Udhaar Reminders</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnSetTabDb"><property name="text"><string>Database</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnSetTabLogsBackup"><property name="text"><string>Backup &amp; Logging</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnSetTabImport"><property name="text"><string>Import Data</string></property></widget></item>
+          <item><spacer name="horizontalSpacer_settingsTabs"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QScrollArea" name="scrollArea_settings">
+          <property name="frameShape"><enum>QFrame::NoFrame</enum></property>
+          <property name="widgetResizable"><bool>true</bool></property>
+          <widget class="QWidget" name="scrollAreaWidgetContents_settings">
+           <layout class="QVBoxLayout" name="verticalLayout_settingsScroll">
+            <property name="spacing"><number>14</number></property>
+            <property name="leftMargin"><number>0</number></property>
+            <property name="topMargin"><number>0</number></property>
+            <property name="rightMargin"><number>8</number></property>
+            <property name="bottomMargin"><number>8</number></property>
+            <item>
+             <widget class="QFrame" name="cardSettingsProfile">
           <layout class="QVBoxLayout" name="verticalLayout_setProf">
            <property name="spacing"><number>10</number></property>
            <property name="leftMargin"><number>18</number></property>
@@ -1276,16 +1426,78 @@
                <property name="value"><number>3</number></property>
               </widget>
              </item>
-             <item row="4" column="0" colspan="4">
+             <item row="4" column="0" colspan="2">
               <widget class="QCheckBox" name="chkSetGstEnabled">
                <property name="text"><string>Enable GST on Bills (Uncheck for small stores without GSTIN)</string></property>
                <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="4" column="2" colspan="2">
+              <widget class="QCheckBox" name="chkSetStoreCreditEnabled">
+               <property name="text"><string>Save Return Refund as Store Credit (Uncheck = Full Refund)</string></property>
+               <property name="checked"><bool>false</bool></property>
               </widget>
              </item>
              <item row="5" column="0"><widget class="QLabel" name="lblSetDefaultPrinter"><property name="text"><string>Default Printer</string></property></widget></item>
              <item row="5" column="1" colspan="3"><widget class="QComboBox" name="cmbSetDefaultPrinter"/></item>
              <item row="6" column="2"><widget class="QPushButton" name="btnPreviewInvoice"><property name="text"><string>Print / Preview Invoice</string></property></widget></item>
              <item row="6" column="3"><widget class="QPushButton" name="btnSaveSettings"><property name="text"><string>Save Store Settings</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardSettingsReminders">
+          <layout class="QVBoxLayout" name="verticalLayout_setReminders">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecRemTitle"><property name="text"><string>Udhaar Reminder Settings</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecRemSub"><property name="text"><string>Configure store-wide Udhaar payment reminder frequency, minimum balance threshold, and WhatsApp message template. Customer-level overrides can be set in Customers.</string></property></widget></item>
+           <item>
+            <layout class="QGridLayout" name="gridLayout_remSettings">
+             <property name="spacing"><number>10</number></property>
+             <item row="0" column="0" colspan="2">
+              <widget class="QCheckBox" name="chkSetUdhaarReminderEnabled">
+               <property name="text"><string>Enable Udhaar Reminders on Dashboard</string></property>
+               <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="0" column="2"><widget class="QLabel" name="lblSetRemDays"><property name="text"><string>Default Reminder Days</string></property></widget></item>
+             <item row="0" column="3">
+              <widget class="QSpinBox" name="spnSetUdhaarReminderDays">
+               <property name="minimum"><number>0</number></property>
+               <property name="maximum"><number>365</number></property>
+               <property name="value"><number>7</number></property>
+              </widget>
+             </item>
+             <item row="1" column="0"><widget class="QLabel" name="lblSetRemMinAmt"><property name="text"><string>Minimum Udhaar to Remind</string></property></widget></item>
+             <item row="1" column="1">
+              <widget class="QDoubleSpinBox" name="spnSetUdhaarReminderMinAmt">
+               <property name="minimum"><double>0.00</double></property>
+               <property name="maximum"><double>9999999.00</double></property>
+               <property name="decimals"><number>2</number></property>
+               <property name="prefix"><string>Rs. </string></property>
+              </widget>
+             </item>
+             <item row="2" column="0" colspan="2">
+              <widget class="QCheckBox" name="chkSetSupplierReminderEnabled">
+               <property name="text"><string>Enable Purchase / Supplier Payment Reminders on Dashboard</string></property>
+               <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="2" column="2"><widget class="QLabel" name="lblSetSupRemDays"><property name="text"><string>Default Supplier Reminder Days</string></property></widget></item>
+             <item row="2" column="3">
+              <widget class="QSpinBox" name="spnSetSupplierReminderDays">
+               <property name="minimum"><number>0</number></property>
+               <property name="maximum"><number>365</number></property>
+               <property name="value"><number>7</number></property>
+              </widget>
+             </item>
+             <item row="3" column="3"><widget class="QPushButton" name="btnSaveReminderSettings"><property name="text"><string>Save Reminder Settings</string></property></widget></item>
             </layout>
            </item>
           </layout>
@@ -1329,10 +1541,81 @@
          </widget>
         </item>
         <item>
-         <spacer name="verticalSpacer_settings">
-          <property name="orientation"><enum>Qt::Vertical</enum></property>
-          <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
-         </spacer>
+         <widget class="QFrame" name="cardSettingsLogsBackup">
+          <layout class="QVBoxLayout" name="verticalLayout_setLogsBackup">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecLogsBackupTitle"><property name="text"><string>System Logging, Web Logging &amp; Database Backup (Desktop Only)</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecLogsBackupSub"><property name="text"><string>Configure folders for system logs, web server request logs, and scheduled daily database backups. Stored locally in .env and only accessible from the Desktop app.</string></property></widget></item>
+           <item>
+            <layout class="QGridLayout" name="gridLayout_logsBackup">
+             <property name="spacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="lblSetSysLogDir"><property name="text"><string>System Logs Folder</string></property></widget></item>
+             <item row="0" column="1"><widget class="QLineEdit" name="txtSetSysLogDir"><property name="placeholderText"><string>logs/</string></property></widget></item>
+             <item row="0" column="2"><widget class="QPushButton" name="btnBrowseSysLogDir"><property name="text"><string>Browse...</string></property></widget></item>
+             <item row="0" column="3"><widget class="QLabel" name="lblSetLogLevel"><property name="text"><string>Log Level</string></property></widget></item>
+             <item row="0" column="4">
+              <widget class="QComboBox" name="cmbSetLogLevel">
+               <item><property name="text"><string>INFO</string></property></item>
+               <item><property name="text"><string>DEBUG</string></property></item>
+               <item><property name="text"><string>WARNING</string></property></item>
+               <item><property name="text"><string>ERROR</string></property></item>
+              </widget>
+             </item>
+             <item row="1" column="0"><widget class="QLabel" name="lblSetWebLogDir"><property name="text"><string>Web Logs Folder</string></property></widget></item>
+             <item row="1" column="1"><widget class="QLineEdit" name="txtSetWebLogDir"><property name="placeholderText"><string>logs/web/</string></property></widget></item>
+             <item row="1" column="2"><widget class="QPushButton" name="btnBrowseWebLogDir"><property name="text"><string>Browse...</string></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="lblSetBackupDir"><property name="text"><string>DB Backup Folder</string></property></widget></item>
+             <item row="2" column="1"><widget class="QLineEdit" name="txtSetBackupDir"><property name="placeholderText"><string>backups/</string></property></widget></item>
+             <item row="2" column="2"><widget class="QPushButton" name="btnBrowseBackupDir"><property name="text"><string>Browse...</string></property></widget></item>
+             <item row="2" column="3"><widget class="QLabel" name="lblSetBackupTime"><property name="text"><string>Daily Backup Time</string></property></widget></item>
+             <item row="2" column="4"><widget class="QTimeEdit" name="timeSetBackupTime"><property name="displayFormat"><string>HH:mm</string></property></widget></item>
+             <item row="3" column="0" colspan="2">
+              <widget class="QCheckBox" name="chkSetAutoBackup">
+               <property name="text"><string>Enable Automatic Daily Database Backup</string></property>
+               <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="3" column="2" colspan="3"><widget class="QLabel" name="lblSetLastBackupStatus"><property name="text"><string>Last Backup: Never</string></property></widget></item>
+             <item row="4" column="2"><widget class="QPushButton" name="btnBackupNow"><property name="text"><string>Backup Database Now</string></property></widget></item>
+             <item row="4" column="3" colspan="2"><widget class="QPushButton" name="btnSaveLogsBackupSettings"><property name="text"><string>Save Logging &amp; Backup Settings</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardSettingsImport">
+          <layout class="QVBoxLayout" name="verticalLayout_setImport">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecImportTitle"><property name="text"><string>Import Data (Customers &amp; Opening Udhaar)</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecImportSub"><property name="text"><string>Download the CSV template, fill in customer names, mobile numbers, and opening Udhaar balances (IDs map automatically), then import.</string></property></widget></item>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_setImport">
+             <item><widget class="QPushButton" name="btnDownloadCustTemplate"><property name="text"><string>Download CSV Template</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnImportCustomersCsv"><property name="text"><string>Import Customers &amp;&amp; Udhaar (CSV)</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_setImport"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+            <item>
+             <spacer name="verticalSpacer_settings">
+              <property name="orientation"><enum>Qt::Vertical</enum></property>
+              <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+             </spacer>
+            </item>
+           </layout>
+          </widget>
+         </widget>
         </item>
        </layout>
       </widget>

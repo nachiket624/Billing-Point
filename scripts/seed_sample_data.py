@@ -7,7 +7,8 @@ from decimal import Decimal
 
 from sqlalchemy import select
 
-from app.database import init_db, session_scope
+import app.database as db
+from app.database import Base, init_db, session_scope
 from app.models import Customer, Invoice
 from app.services.billing_service import (
     BillingService,
@@ -17,8 +18,10 @@ from app.services.billing_service import (
 from app.services.change_tracker import sync_context_document
 
 
-def seed_demo_data() -> None:
-    """Idempotently populate Clothing & Textile products, customers, bills, purchases, and returns."""
+def seed_demo_data(*, reset: bool = False) -> None:
+    """Populate Clothing & Textile products, customers, bills, purchases, and reminders."""
+    if reset:
+        Base.metadata.drop_all(bind=db.engine)
     init_db()
     with session_scope() as session:
         svc = BillingService(session, actor="demo-seed")
@@ -32,7 +35,7 @@ def seed_demo_data() -> None:
             ("JEAN-DEN-03", "Slim Fit Denim Jeans", "Jeans", "Levis", "Cotton Denim", "PCS", "12.00", "8901003001", "32", "Indigo", "1100.00", "1899.00", "15.00", "4.00"),
             ("FAB-COT-04", "Printed Cotton Suit Fabric", "Fabric", "FabIndia", "Cotton", "METRE", "5.00", "8901004001", "44-inch", "Mustard Floral", "180.00", "320.00", "50.00", "10.00"),
             ("KUR-CHI-05", "Chikankari Kurta Set", "Suit", "Biba", "Georgette", "PCS", "5.00", "8901005001", "M", "Peach", "1100.00", "1950.00", "12.00", "3.00"),
-            ("KUR-CHI-05", "Chikankari Kurta Set", "Suit", "Biba", "Georgette", "PCS", "5.00", "8901005002", "L", "Mint", "1100.00", "1950.00", "8.00", "3.00"),
+            ("KUR-CHI-05", "Chikankari Kurta Set", "Suit", "Biba", "Georgette", "PCS", "5.00", "8901005002", "L", "Mint", "1100.00", "1950.00", "2.00", "3.00"),
             ("KID-ETH-06", "Kids Festive Kurta", "Kids Wear", "Manyavar", "Cotton Silk", "PCS", "12.00", "8901006001", "6-7Y", "Royal Blue", "650.00", "1199.00", "16.00", "4.00"),
             ("SAR-BAN-07", "Banarasi Organza Saree", "Saree", "Kalanjali", "Organza Silk", "PCS", "5.00", "8901007001", "Free", "Emerald Green", "2400.00", "3650.00", "9.00", "3.00"),
             ("FAB-VEL-08", "Embroidered Velvet Fabric", "Fabric", "Raymond", "Velvet", "METRE", "5.00", "8901008001", "54-inch", "Wine", "350.00", "620.00", "28.00", "8.00"),
@@ -56,24 +59,31 @@ def seed_demo_data() -> None:
                     min_stock_level=Decimal(min_s),
                 )
 
-        # 2. Ensure sample customers
+        # 2. Ensure sample customers with realistic Udhaar & reminder settings
         existing_phones = {c.phone: c for c in svc.list_customers()}
+        today = date.today()
         demo_customers = [
-            ("Priya Sharma", "9876543210", None),
-            ("Rohan Textiles", "9820012345", "24AAACR1234F1Z5"),
-            ("Ananya Patel", "9898011223", None),
-            ("Vikram Singh", "9765432109", None),
-            ("Meera Boutique", "9811223344", "07AAACM4433B1Z9"),
+            ("Priya Sharma", "9876543210", None, Decimal("0.00"), True, None, None, None),
+            ("Rohan Textiles", "9820012345", "24AAACR1234F1Z5", Decimal("3200.00"), True, 5, today, "Promised to clear today"),
+            ("Ananya Patel", "9898011223", None, Decimal("1450.00"), True, 7, today + timedelta(days=4), "Follow up on Friday"),
+            ("Vikram Singh", "9765432109", None, Decimal("0.00"), True, None, None, None),
+            ("Meera Boutique", "9811223344", "07AAACM4433B1Z9", Decimal("2100.00"), False, None, None, "Paused per request"),
         ]
-        for cname, phone, gstin in demo_customers:
+        for cname, phone, gstin, op_udh, rem_on, rem_days, next_dt, rem_note in demo_customers:
             if phone not in existing_phones:
                 existing_phones[phone] = svc.create_customer(
-                    name=cname, phone=phone, gstin=gstin
+                    name=cname,
+                    phone=phone,
+                    gstin=gstin,
+                    opening_udhaar=op_udh,
+                    udhaar_reminder_enabled=rem_on,
+                    udhaar_reminder_days=rem_days,
+                    next_reminder_date=next_dt,
+                    reminder_note=rem_note,
                 )
 
         # 3. Ensure multi-day sample invoices for 7-day Sales Trend Chart
         existing_inv_nos = set(session.scalars(select(Invoice.invoice_number)))
-        today = date.today()
         sample_bills = [
             (
                 "INV-DEMO-001",
@@ -172,4 +182,6 @@ def seed_demo_data() -> None:
 
 
 if __name__ == "__main__":
-    seed_demo_data()
+    import sys
+
+    seed_demo_data(reset="--reset" in sys.argv)

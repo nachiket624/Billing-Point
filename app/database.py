@@ -61,6 +61,124 @@ def init_db(target_engine: Engine | None = None) -> None:
                         "ALTER TABLE store_settings ADD COLUMN default_printer_name VARCHAR(180) NULL"
                     )
                 )
+            if "store_credit_enabled" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN store_credit_enabled BOOLEAN NOT NULL DEFAULT 0"
+                    )
+                )
+            if "udhaar_reminder_enabled" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN udhaar_reminder_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+            if "udhaar_reminder_days" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN udhaar_reminder_days INTEGER NOT NULL DEFAULT 7"
+                    )
+                )
+            if "udhaar_reminder_min_amount" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN udhaar_reminder_min_amount NUMERIC(12, 2) NOT NULL DEFAULT 0.00"
+                    )
+                )
+            if "udhaar_reminder_message" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN udhaar_reminder_message VARCHAR(255) NULL"
+                    )
+                )
+            if "supplier_reminder_enabled" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN supplier_reminder_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+            if "supplier_reminder_days" not in existing_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE store_settings ADD COLUMN supplier_reminder_days INTEGER NOT NULL DEFAULT 7"
+                    )
+                )
+
+            sup_cols = {col["name"] for col in inspector.get_columns("suppliers")}
+            if "payment_reminder_enabled" not in sup_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE suppliers ADD COLUMN payment_reminder_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+            if "payment_reminder_days" not in sup_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE suppliers ADD COLUMN payment_reminder_days INTEGER NULL"
+                    )
+                )
+            if "next_reminder_date" not in sup_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE suppliers ADD COLUMN next_reminder_date DATE NULL"
+                    )
+                )
+            if "last_reminded_at" not in sup_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE suppliers ADD COLUMN last_reminded_at DATETIME NULL"
+                    )
+                )
+            if "reminder_note" not in sup_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE suppliers ADD COLUMN reminder_note VARCHAR(255) NULL"
+                    )
+                )
+
+            if engine.dialect.name == "mysql":
+                conn.execute(
+                    text(
+                        "ALTER TABLE products MODIFY COLUMN unit_type VARCHAR(30) NOT NULL DEFAULT 'PCS'"
+                    )
+                )
+                conn.execute(
+                    text(
+                        "ALTER TABLE invoice_items MODIFY COLUMN unit_type VARCHAR(30) NOT NULL DEFAULT 'PCS'"
+                    )
+                )
+
+            cust_cols = {col["name"] for col in inspector.get_columns("customers")}
+            if "udhaar_reminder_enabled" not in cust_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE customers ADD COLUMN udhaar_reminder_enabled BOOLEAN NOT NULL DEFAULT 1"
+                    )
+                )
+            if "udhaar_reminder_days" not in cust_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE customers ADD COLUMN udhaar_reminder_days INTEGER NULL"
+                    )
+                )
+            if "next_reminder_date" not in cust_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE customers ADD COLUMN next_reminder_date DATE NULL"
+                    )
+                )
+            if "last_reminded_at" not in cust_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE customers ADD COLUMN last_reminded_at DATETIME NULL"
+                    )
+                )
+            if "reminder_note" not in cust_cols:
+                conn.execute(
+                    text(
+                        "ALTER TABLE customers ADD COLUMN reminder_note VARCHAR(255) NULL"
+                    )
+                )
 
 
 def test_db_connection(database_url: str) -> tuple[bool, str]:

@@ -19,13 +19,14 @@ from PySide6.QtCharts import (
     QSplineSeries,
     QValueAxis,
 )
-from PySide6.QtCore import QDate, QEvent, QFile, QIODevice, QMargins, QObject, QSizeF, QStringListModel, QTimer, Qt
+from PySide6.QtCore import QDate, QEvent, QFile, QIODevice, QMargins, QObject, QSizeF, QStringListModel, QTime, QTimer, Qt
 from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QLinearGradient, QPageSize, QPainter, QPen, QTextDocument
 from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
+    QCheckBox,
     QCompleter,
     QDialog,
     QDoubleSpinBox,
@@ -42,10 +43,25 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QToolTip,
     QVBoxLayout,
+    QWidget,
 )
 
 from sqlalchemy import func, select
-from app.config import ROOT_DIR, build_database_url, get_db_config, save_db_config_to_env, settings
+from app.config import (
+    ROOT_DIR,
+    build_database_url,
+    get_db_config,
+    get_logging_backup_config,
+    save_db_config_to_env,
+    save_logging_backup_config_to_env,
+    settings,
+)
+from app.services.system_service import (
+    backup_database_now,
+    configure_system_logging,
+    configure_web_logging,
+    run_scheduled_backup_if_due,
+)
 from app.database import init_db, reconfigure_database, session_scope, test_db_connection
 from app.i18n import TRANSLATIONS
 from app.models import DocumentChangeLog
@@ -132,6 +148,12 @@ class BillingMainWindow:
         self.pos_completer.setFilterMode(Qt.MatchFlag.MatchContains)
         self.pos_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         self.window.txtPosSearch.setCompleter(self.pos_completer)
+        self.brand_completer_model = QStringListModel(self.window)
+        self.brand_completer = QCompleter(self.brand_completer_model, self.window)
+        self.brand_completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
+        self.brand_completer.setFilterMode(Qt.MatchFlag.MatchContains)
+        self.brand_completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.window.txtInvBrand.setCompleter(self.brand_completer)
 
         self.cust_suggestion_map: dict[str, int] = {}
         self.selected_udhaar_customer_id: int | None = None
@@ -175,8 +197,17 @@ class BillingMainWindow:
         self._resize_watcher = _ResizeWatcher(self)
         self.window.installEventFilter(self._resize_watcher)
         self.set_sidebar_collapsed(False)
+        from PySide6.QtCore import QSettings
+
+        saved_lang = str(QSettings("BillingPoint", "BillingPoint").value("language", "en"))
+        self.current_lang = "mr" if saved_lang == "mr" else "en"
+        if self.current_lang == "mr":
+            self.window.cmbLanguage.setCurrentIndex(1)
+            self.on_language_changed(1)
         self.set_pos_segment("new")
+        self._clear_customer_form()
         self.set_customer_segment("add")
+        self.set_settings_tab("store")
         self.set_purchase_segment("new")
         self.set_return_segment("single")
         self.window.dateUdhaarPay.setDate(QDate.currentDate())
@@ -186,6 +217,18 @@ class BillingMainWindow:
         self._sync_timer = QTimer(self.window)
         self._sync_timer.timeout.connect(self._poll_remote_changes)
         self._sync_timer.start(4000)
+        configure_system_logging()
+        self._backup_timer = QTimer(self.window)
+        self._backup_timer.timeout.connect(self._check_scheduled_backup)
+        self._backup_timer.start(60000)
+
+    def _check_scheduled_backup(self) -> None:
+        try:
+            res = run_scheduled_backup_if_due()
+            if res is not None:
+                self.refresh_store_settings()
+        except Exception as exc:
+            configure_system_logging().exception("Scheduled backup failed: %s", exc)
 
     def _poll_remote_changes(self) -> None:
         try:
@@ -223,6 +266,8 @@ class BillingMainWindow:
             (self.window.tblDashRecentInvoices, "Recent Invoices"),
             (self.window.tblDashLowStock, "Low Stock Variants"),
             (self.window.tblDashRecentChanges, "Recent Changes"),
+            (self.window.tblDashUdhaarReminders, "Udhaar Payment Reminders"),
+            (self.window.tblDashSupplierReminders, "Purchase / Supplier Payment Reminders"),
             (self.window.tblPosCart, "POS Cart"),
             (self.window.tblVariants, "Products & Stock"),
             (self.window.tblPurchases, "Purchases"),
@@ -371,7 +416,6 @@ class BillingMainWindow:
             w.btnPosCheckout: "Save the bill, update stock & udhaar balance, and record audit log",
             w.btnPosThermal: "Open print preview for the last saved/loaded bill",
             w.btnPosPrintDirect: "Print the last saved/loaded bill directly to the configured Default Printer",
-            w.btnPosWhatsApp: "Generate a WhatsApp share summary and link for this bill",
             w.btnPosClear: "Clear the current POS cart and reset payment fields",
             w.btnAddVariant: "Add a new product and variant with barcode, cost price, selling price, and stock",
             w.btnUpdateStock: "Update stock quantity for the selected product variant",
@@ -383,6 +427,10 @@ class BillingMainWindow:
             w.btnPrintReturnBill: "Print the Return & Exchange Credit Note / Bill",
             w.btnRefreshReports: "Recalculate all KPIs, charts, product profit, and GST reports",
             w.chkSetGstEnabled: "Enable or disable GST on all bills (uncheck for small stores without GSTIN)",
+            w.chkSetStoreCreditEnabled: "When checked, return/exchange refunds are saved as customer Store Credit; when unchecked (default), a full direct refund is given",
+            w.chkSetUdhaarReminderEnabled: "Enable or disable Udhaar payment reminders on the Dashboard",
+            w.spnSetUdhaarReminderDays: "Default number of days between Udhaar payment reminders",
+            w.spnSetUdhaarReminderMinAmt: "Minimum pending Udhaar balance required to trigger a reminder",
             w.cmbSetDefaultPrinter: "Select the default Windows printer used by both Desktop and Web Print buttons",
             w.chkSetShowUdhaarHistory: "Default setting: print customer credit/udhaar history on invoices",
             w.spnSetUdhaarHistoryLimit: "Default number of recent transactions shown on customer invoices",
@@ -393,7 +441,16 @@ class BillingMainWindow:
             widget.setToolTip(text)
 
     def on_language_changed(self, idx: int) -> None:
+        from PySide6.QtCore import QSettings
+
         lang = "mr" if idx == 1 else "en"
+        self.current_lang = lang
+        QSettings("BillingPoint", "BillingPoint").setValue("language", lang)
+        app_inst = QApplication.instance()
+        if isinstance(app_inst, QApplication):
+            from PySide6.QtGui import QFont
+
+            app_inst.setFont(QFont("Nirmala UI" if lang == "mr" else "Segoe UI", 10))
         tr = TRANSLATIONS[lang]
         w = self.window
         nav_keys = [
@@ -411,22 +468,181 @@ class BillingMainWindow:
             item = w.navList.item(row_idx)
             if item and not self.sidebar_collapsed:
                 item.setText(tr[key])
-        w.btnDashNewBill.setText(tr["btn_new_bill"])
-        w.btnDashAddProduct.setText(tr["btn_add_product"])
-        w.btnDashNewPurchase.setText(tr["btn_record_purchase"])
-        w.lblDashChartTitle.setText(tr["lbl_sales_analytics"])
-        w.lblSectionCheckout.setText(tr["lbl_recent_invoices"])
-        w.lblSectionInv.setText(tr["lbl_low_stock"])
-        w.lblSectionPurch.setText(tr["lbl_recent_changes"])
-        w.btnPosAddItem.setText(tr["btn_add"])
-        w.btnPosRemoveItem.setText(tr["btn_remove"])
-        w.btnPosLoadEdit.setText(tr["btn_edit_bill"])
-        if not self.editing_invoice_id:
-            w.btnPosCheckout.setText(tr["btn_checkout"])
-        w.btnPosThermal.setText(tr["btn_print"])
-        w.btnPosWhatsApp.setText(tr["btn_whatsapp"])
-        w.btnPosClear.setText(tr["btn_clear"])
-        w.btnSaveSettings.setText(tr["btn_save_settings"])
+
+        page_title_keys = [
+            "page_dashboard",
+            "page_pos",
+            "page_inventory",
+            "page_purchases",
+            "page_returns",
+            "page_customers",
+            "page_reports",
+            "page_changes",
+            "page_settings",
+        ]
+        for p_idx, p_key in enumerate(page_title_keys):
+            page_w = w.stackedPages.widget(p_idx)
+            if page_w:
+                lbl = page_w.findChild(QLabel, "lblPageTitle")
+                if lbl and p_key in tr:
+                    lbl.setText(tr[p_key])
+
+        dash_kpi_keys = ["kpi_sales", "kpi_cash", "kpi_udhaar", "kpi_low_stock"]
+        for lbl, key in zip(w.pageDashboard.findChildren(QLabel, "lblKpiTitle"), dash_kpi_keys):
+            lbl.setText(tr[key])
+        rep_kpi_keys = ["kpi_sales", "kpi_cash", "kpi_profit", "kpi_gst"]
+        for lbl, key in zip(w.pageReports.findChildren(QLabel, "lblKpiTitle"), rep_kpi_keys):
+            lbl.setText(tr[key])
+
+        widget_map = {
+            w.btnDashNewBill: "btn_new_bill",
+            w.btnDashAddProduct: "btn_add_product",
+            w.btnDashNewPurchase: "btn_record_purchase",
+            w.lblDashChartTitle: "lbl_sales_analytics",
+            w.btnDashExportChart: "btn_export_csv",
+            w.lblSectionInv: "lbl_low_stock",
+            w.btnExportDashLow: "btn_export",
+            w.lblSectionCheckout: "lbl_recent_invoices",
+            w.btnExportDashInv: "btn_export",
+            w.lblSectionPurch: "lbl_recent_changes",
+            w.btnExportDashChg: "btn_export",
+            w.btnDashMarkReminded: "btn_mark_reminded",
+            w.btnPosAddItem: "btn_add",
+            w.btnPosRemoveItem: "btn_remove",
+            w.btnSegNewBill: "btn_seg_new_bill",
+            w.btnSegEditBill: "btn_seg_edit_bill",
+            w.btnPosLoadEdit: "btn_edit_bill",
+            w.lblSectionPay: "lbl_pay_section",
+            w.btnPosAdvancedPrint: "btn_advanced_print",
+            w.chkPosShowUdhaarHistory: "lbl_show_udhaar_hist",
+            w.lblPosUdhaarLimit: "lbl_hist_records",
+            w.btnPosThermal: "btn_print",
+            w.btnPosPrintDirect: "btn_direct_print",
+            w.btnPosClear: "btn_clear",
+            w.btnGenBarcode: "btn_gen_barcode",
+            w.btnAddVariant: "btn_add_product",
+            w.btnUpdateStock: "btn_update_stock",
+            w.btnPrintLabel: "btn_print_label",
+            w.btnExportBarcodes: "btn_export_barcodes",
+            w.chkSelectAllVariants: "lbl_select_all",
+            w.btnExportVariants: "btn_export_table",
+            w.btnSegNewPurch: "btn_seg_new_purch",
+            w.btnSegPaySup: "btn_seg_pay_sup",
+            w.btnRecordPurchase: "btn_record_purchase",
+            w.btnRecordSupPay: "btn_record_sup_pay",
+            w.lblPurchTblTitle: "lbl_purch_history",
+            w.btnExportPurchases: "btn_export_table",
+            w.lblSupPayHistTitle: "lbl_sup_pay_history",
+            w.btnExportSupPay: "btn_export_table",
+            w.btnSegRetSingle: "btn_seg_ret_single",
+            w.btnSegRetMulti: "btn_seg_ret_multi",
+            w.btnAddRetLine: "btn_add_ret_line",
+            w.btnProcessReturn: "btn_process_return",
+            w.lblRetTblTitle: "lbl_ret_history",
+            w.btnPrintReturnBill: "btn_print_return_bill",
+            w.btnExportReturns: "btn_export_table",
+            w.btnSegAddCust: "btn_seg_add_cust",
+            w.btnSegSettleUdhaar: "btn_seg_settle_udhaar",
+            w.btnAddCustomer: "btn_add_customer",
+            w.btnUpdateCustomer: "btn_update_customer",
+            w.chkCustReminderEnabled: "lbl_remind_udhaar",
+            w.chkCustUseNextDate: "lbl_next_date",
+            w.btnSaveCustReminder: "btn_save_cust_reminder",
+            w.btnPayUdhaar: "btn_pay_udhaar",
+            w.lblCustTblSearch: "lbl_cust_directory",
+            w.btnExportCustomers: "btn_export_table",
+            w.lblUdhaarHistTitle: "lbl_udhaar_history",
+            w.btnExportUdhaarHist: "btn_export_table",
+            w.btnRefreshReports: "btn_refresh_reports",
+            w.lblKpiTitle5: "kpi_week_profit",
+            w.lblKpiTitle6: "kpi_month_profit",
+            w.lblKpiTitle7: "kpi_total_rev",
+            w.lblKpiTitle8: "kpi_margin",
+            w.btnExportRepProducts: "btn_export_table",
+            w.btnExportRepPeriods: "btn_export_table",
+            w.btnRefreshChanges: "btn_refresh_changes",
+            w.btnExportChanges: "btn_export_table",
+            w.lblSecStoreTitle: "lbl_sec_store",
+            w.lblSecStoreSub: "lbl_sec_store_sub",
+            w.lblSetName: "lbl_set_name",
+            w.lblSetTagline: "lbl_set_tagline",
+            w.lblSetPhone: "lbl_set_phone",
+            w.lblSetEmail: "lbl_set_email",
+            w.lblSetGstin: "lbl_set_gstin",
+            w.lblSetAddress: "lbl_set_address",
+            w.lblSecPrintTitle: "lbl_sec_print",
+            w.lblSecPrintSub: "lbl_sec_print_sub",
+            w.lblSetPrinterType: "lbl_set_printer_type",
+            w.lblSetThermal: "lbl_set_paper_size",
+            w.lblSetLayout: "lbl_set_layout",
+            w.lblSetCopies: "lbl_set_copies",
+            w.lblSetFooter: "lbl_set_footer",
+            w.chkSetShowUdhaarHistory: "lbl_set_show_udhaar",
+            w.lblSetUdhaarLimit: "lbl_set_udhaar_limit",
+            w.chkSetGstEnabled: "lbl_set_gst_enabled",
+            w.chkSetStoreCreditEnabled: "lbl_set_store_credit",
+            w.lblSetDefaultPrinter: "lbl_set_default_printer",
+            w.btnPreviewInvoice: "btn_preview_invoice",
+            w.btnSaveSettings: "btn_save_settings",
+            w.lblSecRemTitle: "lbl_sec_rem",
+            w.lblSecRemSub: "lbl_sec_rem_sub",
+            w.chkSetUdhaarReminderEnabled: "lbl_set_rem_enabled",
+            w.lblSetRemDays: "lbl_set_rem_days",
+            w.lblSetRemMinAmt: "lbl_set_rem_min_amt",
+            w.btnSaveReminderSettings: "btn_save_reminder_settings",
+            w.lblSecDbTitle: "lbl_sec_db",
+            w.lblSecDbSub: "lbl_sec_db_sub",
+            w.lblSetDbType: "lbl_set_db_type",
+            w.lblSetDbHost: "lbl_set_db_host",
+            w.lblSetDbPort: "lbl_set_db_port",
+            w.lblSetDbName: "lbl_set_db_name",
+            w.lblSetDbUser: "lbl_set_db_user",
+            w.lblSetDbPassword: "lbl_set_db_pass",
+            w.btnTestDbConn: "btn_test_db",
+            w.btnSaveDbSettings: "btn_save_db",
+            w.lblSecImportTitle: "lbl_sec_import",
+            w.lblSecImportSub: "lbl_sec_import_sub",
+            w.btnDownloadCustTemplate: "btn_download_tpl",
+            w.btnImportCustomersCsv: "btn_import_csv",
+        }
+        for widget, key in widget_map.items():
+            if key in tr:
+                widget.setText(tr[key])
+
+        w.btnPosCheckout.setText(
+            tr["btn_update_bill"] if self.editing_invoice_id else tr["btn_checkout"]
+        )
+        w.tblDashRecentInvoices.setHorizontalHeaderLabels(
+            [tr["col_invoice_no"], tr["col_customer"], tr["col_status"], tr["col_total"]]
+        )
+        w.tblDashLowStock.setHorizontalHeaderLabels(
+            [tr["col_barcode"], tr["col_product"], "Size / Colour", tr["col_stock"]]
+        )
+        w.tblDashRecentChanges.setHorizontalHeaderLabels(
+            [tr["col_time"], "Entity", tr["col_ref"], tr["col_action"], tr["col_summary"]]
+        )
+        w.tblDashUdhaarReminders.setHorizontalHeaderLabels(
+            [
+                "Reminded",
+                tr["col_customer"],
+                tr["col_phone"],
+                tr["col_pending_udhaar"],
+                tr["col_due_date"],
+                tr["col_status"],
+                tr["col_note"],
+            ]
+        )
+        w.tblCustomers.setHorizontalHeaderLabels(
+            [
+                tr["col_id"],
+                tr["col_name"],
+                tr["col_mobile"],
+                tr["col_udhaar"],
+                tr["col_store_credit"],
+                tr["col_reminder"],
+                tr["col_action"],
+            ]
+        )
 
     def on_toggle_sidebar(self) -> None:
         self.sidebar_manual = True
@@ -441,11 +657,24 @@ class BillingMainWindow:
         w.lblBrandTitle.setVisible(not collapsed)
         w.lblBrandSub.setVisible(not collapsed)
         w.lblHeaderBadge.setVisible(not collapsed)
+        nav_keys = [
+            "nav_dashboard",
+            "nav_pos",
+            "nav_inventory",
+            "nav_purchases",
+            "nav_returns",
+            "nav_customers",
+            "nav_reports",
+            "nav_changes",
+            "nav_settings",
+        ]
+        tr = TRANSLATIONS.get(getattr(self, "current_lang", "en"), TRANSLATIONS["en"])
         for idx, (full_label, short_label) in enumerate(self.NAV_ITEMS):
             item = w.navList.item(idx)
             if item:
-                item.setText(short_label if collapsed else full_label)
-                item.setToolTip(full_label)
+                lbl_text = tr.get(nav_keys[idx], full_label)
+                item.setText(short_label if collapsed else lbl_text)
+                item.setToolTip(lbl_text)
                 item.setTextAlignment(
                     Qt.AlignmentFlag.AlignCenter
                     if collapsed
@@ -493,9 +722,10 @@ class BillingMainWindow:
         w.btnPosLoadEdit.clicked.connect(self.on_pos_load_for_edit)
         w.tblDashRecentInvoices.cellClicked.connect(self.on_dash_invoice_cell_clicked)
         w.tblDashRecentInvoices.cellDoubleClicked.connect(self.on_dash_invoice_double_click)
+        w.btnDashMarkReminded.clicked.connect(self.on_dash_mark_reminded)
+        w.btnDashMarkSupReminded.clicked.connect(self.on_dash_mark_supplier_reminded)
         w.btnPosThermal.clicked.connect(self.on_show_thermal_receipt)
         w.btnPosPrintDirect.clicked.connect(self.on_print_direct)
-        w.btnPosWhatsApp.clicked.connect(self.on_share_whatsapp)
         w.btnPosClear.clicked.connect(self.on_clear_cart)
         w.frmPosAdvancedPrint.setVisible(False)
         w.btnPosAdvancedPrint.toggled.connect(w.frmPosAdvancedPrint.setVisible)
@@ -513,6 +743,9 @@ class BillingMainWindow:
         w.btnSegNewPurch.clicked.connect(lambda: self.set_purchase_segment("new"))
         w.btnSegPaySup.clicked.connect(lambda: self.set_purchase_segment("pay"))
         w.btnRecordSupPay.clicked.connect(self.on_record_supplier_payment)
+        w.cmbSupRemSupplier.currentIndexChanged.connect(self.on_supplier_reminder_selected)
+        w.chkSupUseNextDate.toggled.connect(w.dateSupNextReminder.setEnabled)
+        w.btnSaveSupReminder.clicked.connect(self.on_save_supplier_reminder)
         w.txtSupPaySearch.textChanged.connect(lambda _: self.refresh_supplier_payments())
         w.btnProcessReturn.clicked.connect(self.on_process_return)
         w.btnSegRetSingle.clicked.connect(lambda: self.set_return_segment("single"))
@@ -522,6 +755,9 @@ class BillingMainWindow:
 
         w.btnAddCustomer.clicked.connect(self.on_add_customer)
         w.btnUpdateCustomer.clicked.connect(self.on_update_customer)
+        w.btnCancelCustEdit.clicked.connect(self._clear_customer_form)
+        w.chkCustUseNextDate.toggled.connect(w.dateCustNextReminder.setEnabled)
+        w.btnSaveCustReminder.clicked.connect(self.on_save_customer_reminder)
         w.btnPayUdhaar.clicked.connect(self.on_pay_udhaar)
         w.btnSegAddCust.clicked.connect(lambda: self.set_customer_segment("add"))
         w.btnSegSettleUdhaar.clicked.connect(lambda: self.set_customer_segment("settle"))
@@ -573,7 +809,7 @@ class BillingMainWindow:
         )
         w.btnExportCustomers.clicked.connect(
             lambda: self.open_export_dialog(
-                w.tblCustomers, "Customer Directory", skip_columns={5}
+                w.tblCustomers, "Customer Directory", skip_columns={6}
             )
         )
         w.btnExportUdhaarHist.clicked.connect(
@@ -585,9 +821,23 @@ class BillingMainWindow:
             lambda: self.open_export_dialog(w.tblChangeLogs, "Change Tracking Log")
         )
         w.btnSaveSettings.clicked.connect(self.on_save_store_settings)
+        w.btnSaveReminderSettings.clicked.connect(self.on_save_store_settings)
+        w.btnSetTabStore.clicked.connect(lambda: self.set_settings_tab("store"))
+        w.btnSetTabReminders.clicked.connect(lambda: self.set_settings_tab("reminders"))
+        w.btnSetTabDb.clicked.connect(lambda: self.set_settings_tab("db"))
+        w.btnSetTabLogsBackup.clicked.connect(lambda: self.set_settings_tab("logs_backup"))
+        w.btnSetTabImport.clicked.connect(lambda: self.set_settings_tab("import"))
+        w.btnBrowseSysLogDir.clicked.connect(lambda: self._browse_folder(w.txtSetSysLogDir, "Select System Logs Folder"))
+        w.btnBrowseWebLogDir.clicked.connect(lambda: self._browse_folder(w.txtSetWebLogDir, "Select Web Logs Folder"))
+        w.btnBrowseBackupDir.clicked.connect(lambda: self._browse_folder(w.txtSetBackupDir, "Select Database Backup Folder"))
+        w.btnBackupNow.clicked.connect(self.on_backup_database_now)
+        w.btnSaveLogsBackupSettings.clicked.connect(self.on_save_logs_backup_settings)
         w.btnPreviewInvoice.clicked.connect(self.on_preview_invoice_layout)
         w.btnTestDbConn.clicked.connect(self.on_test_db_connection)
         w.btnSaveDbSettings.clicked.connect(self.on_save_db_settings)
+        w.cmbSetDbType.currentTextChanged.connect(self._on_db_type_changed)
+        w.btnDownloadCustTemplate.clicked.connect(self.on_download_customer_template)
+        w.btnImportCustomersCsv.clicked.connect(self.on_import_customers_csv)
 
     def refresh_all(self) -> None:
         with session_scope() as session:
@@ -602,6 +852,26 @@ class BillingMainWindow:
         self.refresh_returns()
         self.refresh_reports()
         self.refresh_change_logs()
+
+    def set_settings_tab(self, tab: str) -> None:
+        w = self.window
+        w.cardSettingsProfile.setVisible(tab == "store")
+        w.cardSettingsPrint.setVisible(tab == "store")
+        w.cardSettingsReminders.setVisible(tab == "reminders")
+        w.cardSettingsDb.setVisible(tab == "db")
+        w.cardSettingsLogsBackup.setVisible(tab == "logs_backup")
+        w.cardSettingsImport.setVisible(tab == "import")
+        tab_btns = {
+            "store": w.btnSetTabStore,
+            "reminders": w.btnSetTabReminders,
+            "db": w.btnSetTabDb,
+            "logs_backup": w.btnSetTabLogsBackup,
+            "import": w.btnSetTabImport,
+        }
+        for key, btn in tab_btns.items():
+            btn.setProperty("active", key == tab)
+            btn.style().unpolish(btn)
+            btn.style().polish(btn)
 
     def refresh_store_settings(self) -> None:
         w = self.window
@@ -627,6 +897,12 @@ class BillingMainWindow:
             w.chkSetShowUdhaarHistory.setChecked(bool(s.show_udhaar_history))
             w.spnSetUdhaarHistoryLimit.setValue(int(s.udhaar_history_limit))
             w.chkSetGstEnabled.setChecked(bool(s.gst_enabled))
+            w.chkSetStoreCreditEnabled.setChecked(bool(getattr(s, "store_credit_enabled", False)))
+            w.chkSetUdhaarReminderEnabled.setChecked(bool(getattr(s, "udhaar_reminder_enabled", True)))
+            w.spnSetUdhaarReminderDays.setValue(int(getattr(s, "udhaar_reminder_days", 7)))
+            w.spnSetUdhaarReminderMinAmt.setValue(float(getattr(s, "udhaar_reminder_min_amount", 0) or 0))
+            w.chkSetSupplierReminderEnabled.setChecked(bool(getattr(s, "supplier_reminder_enabled", True)))
+            w.spnSetSupplierReminderDays.setValue(int(getattr(s, "supplier_reminder_days", 7)))
             w.cmbSetDefaultPrinter.clear()
             w.cmbSetDefaultPrinter.addItem("System Default", "")
             for p_name in list_installed_printers():
@@ -654,6 +930,75 @@ class BillingMainWindow:
         w.txtSetDbName.setText(db_cfg["db_name"])
         w.txtSetDbUser.setText(db_cfg["db_user"])
         w.txtSetDbPassword.setText(db_cfg["db_password"])
+        self._on_db_type_changed(w.cmbSetDbType.currentText())
+        lb_cfg = get_logging_backup_config()
+        w.txtSetSysLogDir.setText(lb_cfg["log_dir"])
+        w.txtSetWebLogDir.setText(lb_cfg["web_log_dir"])
+        lvl_idx = w.cmbSetLogLevel.findText(lb_cfg["log_level"])
+        if lvl_idx >= 0:
+            w.cmbSetLogLevel.setCurrentIndex(lvl_idx)
+        w.txtSetBackupDir.setText(lb_cfg["backup_dir"])
+        w.chkSetAutoBackup.setChecked(bool(lb_cfg["backup_enabled"]))
+        parsed_t = QTime.fromString(lb_cfg["backup_time"], "HH:mm")
+        if parsed_t.isValid():
+            w.timeSetBackupTime.setTime(parsed_t)
+        last_b = lb_cfg.get("last_backup_date") or "Never"
+        w.lblSetLastBackupStatus.setText(f"Last Backup: {last_b}")
+
+    def _browse_folder(self, line_edit: QLineEdit, title: str) -> None:
+        folder = QFileDialog.getExistingDirectory(
+            self.window, title, line_edit.text().strip() or str(ROOT_DIR)
+        )
+        if folder:
+            line_edit.setText(folder)
+
+    def on_save_logs_backup_settings(self) -> None:
+        w = self.window
+        cfg = save_logging_backup_config_to_env(
+            log_dir=w.txtSetSysLogDir.text().strip(),
+            web_log_dir=w.txtSetWebLogDir.text().strip(),
+            log_level=w.cmbSetLogLevel.currentText(),
+            backup_dir=w.txtSetBackupDir.text().strip(),
+            backup_enabled=w.chkSetAutoBackup.isChecked(),
+            backup_time=w.timeSetBackupTime.time().toString("HH:mm"),
+        )
+        sys_logger = configure_system_logging()
+        configure_web_logging()
+        sys_logger.info(
+            "Updated logging & backup settings: log_dir=%s web_log_dir=%s backup_dir=%s time=%s enabled=%s",
+            cfg["log_dir"],
+            cfg["web_log_dir"],
+            cfg["backup_dir"],
+            cfg["backup_time"],
+            cfg["backup_enabled"],
+        )
+        self.refresh_store_settings()
+        QMessageBox.information(
+            self.window,
+            "Logging & Backup Saved",
+            "System logging, Web logging, and Database backup settings saved to .env and applied.",
+        )
+
+    def on_backup_database_now(self) -> None:
+        w = self.window
+        try:
+            dest = backup_database_now(w.txtSetBackupDir.text().strip() or None)
+            self.refresh_store_settings()
+            QMessageBox.information(
+                self.window,
+                "Backup Created",
+                f"Database backup saved successfully:\n{dest}",
+            )
+        except Exception as exc:
+            configure_system_logging().exception("Manual backup failed: %s", exc)
+            QMessageBox.warning(self.window, "Backup Failed", str(exc))
+
+    def _on_db_type_changed(self, db_type: str) -> None:
+        w = self.window
+        is_mysql = db_type.lower().startswith("mysql")
+        w.lblSetDbHost.setText("Host" if is_mysql else "SQLite File Path")
+        for widget in (w.txtSetDbPort, w.txtSetDbName, w.txtSetDbUser, w.txtSetDbPassword):
+            widget.setEnabled(is_mysql)
 
     def _collect_db_url_from_ui(self) -> tuple[str, dict[str, str]]:
         w = self.window
@@ -697,6 +1042,48 @@ class BillingMainWindow:
             f"Database configuration saved to .env and connected ({kwargs['db_type']}).",
         )
 
+    def on_download_customer_template(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            "Save Customer Udhaar CSV Template",
+            "customer_udhaar_template.csv",
+            "CSV File (*.csv)",
+        )
+        if not path:
+            return
+        Path(path).write_text(BillingService.customer_csv_template(), encoding="utf-8-sig")
+        QMessageBox.information(
+            self.window,
+            "Template Saved",
+            f"Saved CSV template to:\n{path}\n\nFill in customer rows and click 'Import Customers & Udhaar (CSV)'.",
+        )
+
+    def on_import_customers_csv(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            "Select Customer & Udhaar CSV File",
+            "",
+            "CSV File (*.csv)",
+        )
+        if not path:
+            return
+        try:
+            csv_text = Path(path).read_text(encoding="utf-8-sig")
+            with session_scope() as session:
+                res = BillingService(session).import_customers_csv(csv_text)
+            self.refresh_all()
+            msg = (
+                f"Import Complete:\n"
+                f"• Created: {res['created']}\n"
+                f"• Updated: {res['updated']}\n"
+                f"• Skipped: {res['skipped']}"
+            )
+            if res["errors"]:
+                msg += "\n\nNotes:\n• " + "\n• ".join(res["errors"])  # type: ignore[arg-type]
+            QMessageBox.information(self.window, "Customer Import Complete", msg)
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Import Failed", str(exc))
+
     def on_save_store_settings(self) -> None:
         w = self.window
         printer_type = w.cmbSetPrinterType.currentText()
@@ -719,6 +1106,12 @@ class BillingMainWindow:
                 show_udhaar_history=w.chkSetShowUdhaarHistory.isChecked(),
                 udhaar_history_limit=w.spnSetUdhaarHistoryLimit.value(),
                 gst_enabled=w.chkSetGstEnabled.isChecked(),
+                store_credit_enabled=w.chkSetStoreCreditEnabled.isChecked(),
+                udhaar_reminder_enabled=w.chkSetUdhaarReminderEnabled.isChecked(),
+                udhaar_reminder_days=w.spnSetUdhaarReminderDays.value(),
+                udhaar_reminder_min_amount=Decimal(str(w.spnSetUdhaarReminderMinAmt.value())),
+                supplier_reminder_enabled=w.chkSetSupplierReminderEnabled.isChecked(),
+                supplier_reminder_days=w.spnSetSupplierReminderDays.value(),
                 default_printer_name=w.cmbSetDefaultPrinter.currentData() or None,
             )
         self.refresh_all()
@@ -821,8 +1214,8 @@ class BillingMainWindow:
             customers = svc.list_customers()
             total_udhaar = sum((c.udhaar_balance for c in customers), Decimal("0.00"))
             low_stock = svc.list_low_stock_variants()
-            invoices = svc.list_invoices()[:10]
-            logs = svc.list_change_logs(limit=10)
+            invoices = svc.list_invoices()[:15]
+            logs = svc.list_change_logs(limit=15)
 
             w.lblDashSalesVal.setText(f"Rs. {daily['total_sales']:.2f}")
             w.lblDashCashVal.setText(f"Rs. {daily['cash_in_hand']:.2f}")
@@ -854,7 +1247,7 @@ class BillingMainWindow:
 
             w.tblDashLowStock.setSortingEnabled(False)
             w.tblDashLowStock.setRowCount(0)
-            for r_idx, v in enumerate(low_stock[:10]):
+            for r_idx, v in enumerate(low_stock[:15]):
                 w.tblDashLowStock.insertRow(r_idx)
                 for c_idx, val in enumerate(
                     [
@@ -878,7 +1271,153 @@ class BillingMainWindow:
                     w.tblDashRecentChanges.setItem(r_idx, c_idx, QTableWidgetItem(val))
             w.tblDashRecentChanges.setSortingEnabled(True)
 
+            reminders = svc.list_udhaar_reminders(only_due=True)
+            due_cnt = len(reminders)
+            w.lblDashUdhaarRemTitle.setText(
+                f"Udhaar Payment Reminders ({due_cnt} due)" if due_cnt else "Udhaar Payment Reminders (All caught up)"
+            )
+            w.tblDashUdhaarReminders.setSortingEnabled(False)
+            w.tblDashUdhaarReminders.setRowCount(0)
+            for r_idx, rem in enumerate(reminders):
+                w.tblDashUdhaarReminders.insertRow(r_idx)
+                chk_wrap = QWidget()
+                chk_lay = QHBoxLayout(chk_wrap)
+                chk_lay.setContentsMargins(0, 0, 0, 0)
+                chk_lay.setAlignment(Qt.AlignCenter)
+                chk = QCheckBox()
+                chk.setToolTip("Click to mark reminded and move to next cycle")
+                chk.clicked.connect(
+                    lambda _checked=False, cid=rem["customer_id"]: self._on_reminder_checkbox_clicked(cid)
+                )
+                chk_lay.addWidget(chk)
+                w.tblDashUdhaarReminders.setCellWidget(r_idx, 0, chk_wrap)
+
+                vals = [
+                    rem["name"],
+                    rem["phone"] or "",
+                    f"Rs. {rem['udhaar_balance']:.2f}",
+                    rem["due_date"],
+                    rem["status"],
+                    rem["reminder_note"] or "",
+                ]
+                for offset, val in enumerate(vals):
+                    c_idx = offset + 1
+                    cell = QTableWidgetItem(val)
+                    if c_idx == 1:
+                        cell.setData(Qt.UserRole, rem["customer_id"])
+                    if rem["is_due"]:
+                        cell.setBackground(QColor("#FEF3C7"))
+                        if c_idx == 5:
+                            cell.setForeground(QColor("#B91C1C"))
+                    w.tblDashUdhaarReminders.setItem(r_idx, c_idx, cell)
+            w.tblDashUdhaarReminders.setSortingEnabled(True)
+            rem_hdr = w.tblDashUdhaarReminders.horizontalHeader()
+            rem_hdr.setStretchLastSection(False)
+            rem_hdr.setSectionResizeMode(0, rem_hdr.ResizeMode.ResizeToContents)
+            rem_hdr.setSectionResizeMode(1, rem_hdr.ResizeMode.Stretch)
+            rem_hdr.setSectionResizeMode(6, rem_hdr.ResizeMode.Stretch)
+            for col_i in (2, 3, 4, 5):
+                rem_hdr.setSectionResizeMode(col_i, rem_hdr.ResizeMode.ResizeToContents)
+
+            inv_hdr = w.tblDashRecentInvoices.horizontalHeader()
+            inv_hdr.setStretchLastSection(False)
+            inv_hdr.setSectionResizeMode(1, inv_hdr.ResizeMode.Stretch)
+            for col_i in (0, 2, 3):
+                inv_hdr.setSectionResizeMode(col_i, inv_hdr.ResizeMode.ResizeToContents)
+
+            chg_hdr = w.tblDashRecentChanges.horizontalHeader()
+            chg_hdr.setStretchLastSection(False)
+            chg_hdr.setSectionResizeMode(4, chg_hdr.ResizeMode.Stretch)
+            for col_i in (0, 1, 2, 3):
+                chg_hdr.setSectionResizeMode(col_i, chg_hdr.ResizeMode.ResizeToContents)
+
+            sup_reminders = svc.list_supplier_reminders(only_due=True)
+            sup_due_cnt = len(sup_reminders)
+            w.lblDashSupRemTitle.setText(
+                f"Purchase / Supplier Payment Reminders ({sup_due_cnt} due)"
+                if sup_due_cnt
+                else "Purchase / Supplier Payment Reminders (All caught up)"
+            )
+            w.tblDashSupplierReminders.setSortingEnabled(False)
+            w.tblDashSupplierReminders.setRowCount(0)
+            for r_idx, rem in enumerate(sup_reminders):
+                w.tblDashSupplierReminders.insertRow(r_idx)
+                chk_wrap = QWidget()
+                chk_lay = QHBoxLayout(chk_wrap)
+                chk_lay.setContentsMargins(0, 0, 0, 0)
+                chk_lay.setAlignment(Qt.AlignCenter)
+                chk = QCheckBox()
+                chk.setToolTip("Click to mark reminded and move to next cycle")
+                chk.clicked.connect(
+                    lambda _checked=False, sid=rem["supplier_id"]: self._on_supplier_reminder_checkbox_clicked(sid)
+                )
+                chk_lay.addWidget(chk)
+                w.tblDashSupplierReminders.setCellWidget(r_idx, 0, chk_wrap)
+                vals = [
+                    rem["name"],
+                    rem["phone"] or "",
+                    f"Rs. {rem['balance_owed']:.2f}",
+                    rem["due_date"],
+                    rem["status"],
+                    rem["reminder_note"] or "",
+                ]
+                for offset, val in enumerate(vals):
+                    c_idx = offset + 1
+                    cell = QTableWidgetItem(val)
+                    if c_idx == 1:
+                        cell.setData(Qt.UserRole, rem["supplier_id"])
+                    if rem["is_due"]:
+                        cell.setBackground(QColor("#FEF3C7"))
+                        if c_idx == 5:
+                            cell.setForeground(QColor("#B91C1C"))
+                    w.tblDashSupplierReminders.setItem(r_idx, c_idx, cell)
+            w.tblDashSupplierReminders.setSortingEnabled(True)
+            sup_hdr = w.tblDashSupplierReminders.horizontalHeader()
+            sup_hdr.setStretchLastSection(False)
+            sup_hdr.setSectionResizeMode(0, sup_hdr.ResizeMode.ResizeToContents)
+            sup_hdr.setSectionResizeMode(1, sup_hdr.ResizeMode.Stretch)
+            sup_hdr.setSectionResizeMode(6, sup_hdr.ResizeMode.Stretch)
+            for col_i in (2, 3, 4, 5):
+                sup_hdr.setSectionResizeMode(col_i, sup_hdr.ResizeMode.ResizeToContents)
+
             self.refresh_dashboard_chart()
+
+    def _on_reminder_checkbox_clicked(self, customer_id: int) -> None:
+        with session_scope() as session:
+            BillingService(session).mark_udhaar_reminded(int(customer_id))
+        self.refresh_all()
+
+    def on_dash_mark_reminded(self) -> None:
+        row = self.window.tblDashUdhaarReminders.currentRow()
+        if row < 0:
+            QMessageBox.information(self.window, "Select Customer", "Please select a reminder row first.")
+            return
+        item = self.window.tblDashUdhaarReminders.item(row, 1)
+        cust_id = item.data(Qt.UserRole) if item else None
+        if not cust_id:
+            return
+        with session_scope() as session:
+            svc = BillingService(session)
+            svc.mark_udhaar_reminded(int(cust_id))
+        self.refresh_all()
+
+    def _on_supplier_reminder_checkbox_clicked(self, supplier_id: int) -> None:
+        with session_scope() as session:
+            BillingService(session).mark_supplier_reminded(int(supplier_id))
+        self.refresh_all()
+
+    def on_dash_mark_supplier_reminded(self) -> None:
+        row = self.window.tblDashSupplierReminders.currentRow()
+        if row < 0:
+            QMessageBox.information(self.window, "Select Supplier", "Please select a supplier reminder row first.")
+            return
+        item = self.window.tblDashSupplierReminders.item(row, 1)
+        sup_id = item.data(Qt.UserRole) if item else None
+        if not sup_id:
+            return
+        with session_scope() as session:
+            BillingService(session).mark_supplier_reminded(int(sup_id))
+        self.refresh_all()
 
     def refresh_dashboard_chart(self) -> None:
         filter_name = self.window.cmbDashChartFilter.currentText()
@@ -1105,11 +1644,13 @@ class BillingMainWindow:
         self._pos_completer_triggered = False
 
     def on_pos_suggestion_selected(self, text: str) -> None:
+        if self._pos_completer_triggered:
+            return
         variant_id = self.pos_suggestion_map.get(text)
         if not variant_id:
             return
         self._pos_completer_triggered = True
-        QTimer.singleShot(150, self._reset_completer_guard)
+        QTimer.singleShot(350, self._reset_completer_guard)
         qty = Decimal(str(int(self.window.spnPosQty.value())))
         disc = Decimal(str(self.window.spnPosItemDisc.value()))
         self.cart_lines.append(
@@ -1624,21 +2165,6 @@ class BillingMainWindow:
                 f"Sent {inv_no} to printer:\n{used_printer}",
             )
 
-    def on_share_whatsapp(self) -> None:
-        if not self.last_invoice_id:
-            QMessageBox.information(self.window, "WhatsApp", "Complete a bill first.")
-            return
-        with session_scope() as session:
-            svc = BillingService(session)
-            inv = svc.get_invoice(self.last_invoice_id)
-            if not inv:
-                return
-            store = svc.get_store_settings()
-            msg, url = format_whatsapp_share(inv, store=store)
-        QMessageBox.information(
-            self.window, "WhatsApp Share Ready", f"{msg}\n\nLink:\n{url}"
-        )
-
     # --- Inventory & Variants ---
     def refresh_inventory(self) -> None:
         tbl = self.window.tblVariants
@@ -1651,6 +2177,37 @@ class BillingMainWindow:
             svc = BillingService(session)
             variants = svc.search_variants("")
             low_stock = svc.list_low_stock_variants()
+            default_cats = [
+                "Saree",
+                "Suit",
+                "Shirt",
+                "Jeans",
+                "Kids Wear",
+                "Fabric",
+                "Jewellery",
+                "Makeup",
+                "Cosmetics",
+                "Bangles",
+                "Accessories",
+                "Footwear",
+            ]
+            seen_cats = list(default_cats)
+            seen_brands: list[str] = []
+            for v in variants:
+                c_name = (v.product.category or "").strip()
+                if c_name and c_name not in seen_cats:
+                    seen_cats.append(c_name)
+                b_name = (v.product.brand or "").strip()
+                if b_name and b_name not in seen_brands:
+                    seen_brands.append(b_name)
+            cur_cat = self.window.cmbInvCategory.currentText()
+            self.window.cmbInvCategory.blockSignals(True)
+            self.window.cmbInvCategory.clear()
+            self.window.cmbInvCategory.addItems(seen_cats)
+            if cur_cat:
+                self.window.cmbInvCategory.setCurrentText(cur_cat)
+            self.window.cmbInvCategory.blockSignals(False)
+            self.brand_completer_model.setStringList(sorted(seen_brands))
             self.pos_suggestion_map.clear()
             suggestions: list[str] = []
             for row_idx, v in enumerate(variants):
@@ -1861,10 +2418,10 @@ class BillingMainWindow:
                 BillingService(session).create_product_with_variant(
                     sku=self.window.txtInvSku.text(),
                     name=self.window.txtInvName.text(),
-                    category=self.window.cmbInvCategory.currentText(),
-                    brand=self.window.txtInvBrand.text(),
-                    fabric=self.window.txtInvFabric.text(),
-                    unit_type=self.window.cmbInvUnit.currentText(),
+                    category=self.window.cmbInvCategory.currentText().strip() or "General",
+                    brand=self.window.txtInvBrand.text().strip(),
+                    fabric=self.window.txtInvFabric.text().strip(),
+                    unit_type=self.window.txtInvUnit.text().strip() or "PCS",
                     gst_rate=Decimal(self.window.cmbInvGst.currentText()),
                     barcode=self.window.txtInvBarcode.text(),
                     size=self.window.txtInvSize.text() or "Free",
@@ -1876,6 +2433,7 @@ class BillingMainWindow:
             self.window.txtInvSku.clear()
             self.window.txtInvName.clear()
             self.window.txtInvBarcode.clear()
+            self.window.txtInvUnit.setText("PCS")
             self.refresh_all()
         except Exception as exc:
             QMessageBox.warning(self.window, "Inventory", str(exc))
@@ -1950,6 +2508,8 @@ class BillingMainWindow:
     def refresh_purchases(self) -> None:
         self.window.cmbPurchSupplier.clear()
         self.window.cmbSupPaySupplier.clear()
+        self.window.cmbSupRemSupplier.blockSignals(True)
+        self.window.cmbSupRemSupplier.clear()
         tbl = self.window.tblPurchases
         tbl.setSortingEnabled(False)
         tbl.setRowCount(0)
@@ -1959,6 +2519,11 @@ class BillingMainWindow:
                 label = f"{s.name} (Owed: Rs. {s.balance_owed:.2f})"
                 self.window.cmbPurchSupplier.addItem(label, s.id)
                 self.window.cmbSupPaySupplier.addItem(label, s.id)
+                self.window.cmbSupRemSupplier.addItem(label, s.id)
+        self.window.cmbSupRemSupplier.blockSignals(False)
+        self.on_supplier_reminder_selected()
+        with session_scope() as session:
+            svc = BillingService(session)
             for row_idx, p in enumerate(svc.list_purchases()):
                 tbl.insertRow(row_idx)
                 vals = [
@@ -2034,6 +2599,49 @@ class BillingMainWindow:
         except Exception as exc:
             QMessageBox.warning(self.window, "Supplier Settlement", str(exc))
 
+    def on_supplier_reminder_selected(self) -> None:
+        sup_id = self.window.cmbSupRemSupplier.currentData()
+        if not sup_id:
+            return
+        with session_scope() as session:
+            sup = {s.id: s for s in BillingService(session).list_suppliers()}.get(int(sup_id))
+            if not sup:
+                return
+            w = self.window
+            w.chkSupReminderEnabled.setChecked(bool(getattr(sup, "payment_reminder_enabled", True)))
+            s_days = getattr(sup, "payment_reminder_days", None)
+            w.spnSupReminderDays.setValue(int(s_days) if s_days is not None else -1)
+            next_dt = getattr(sup, "next_reminder_date", None)
+            if next_dt is not None:
+                w.chkSupUseNextDate.setChecked(True)
+                w.dateSupNextReminder.setEnabled(True)
+                w.dateSupNextReminder.setDate(QDate(next_dt.year, next_dt.month, next_dt.day))
+            else:
+                w.chkSupUseNextDate.setChecked(False)
+                w.dateSupNextReminder.setEnabled(False)
+                w.dateSupNextReminder.setDate(QDate.currentDate())
+            w.txtSupReminderNote.setText(getattr(sup, "reminder_note", None) or "")
+
+    def on_save_supplier_reminder(self) -> None:
+        sup_id = self.window.cmbSupRemSupplier.currentData()
+        if not sup_id:
+            return
+        w = self.window
+        raw_days = w.spnSupReminderDays.value()
+        rem_days = None if raw_days < 0 else int(raw_days)
+        next_dt = w.dateSupNextReminder.date().toPython() if w.chkSupUseNextDate.isChecked() else None
+        with session_scope() as session:
+            BillingService(session).update_supplier_reminder(
+                int(sup_id),
+                payment_reminder_enabled=w.chkSupReminderEnabled.isChecked(),
+                payment_reminder_days=rem_days,
+                next_reminder_date=next_dt,
+                reminder_note=w.txtSupReminderNote.text().strip(),
+                clear_next_date=not w.chkSupUseNextDate.isChecked(),
+            )
+        self.refresh_all()
+        QMessageBox.information(self.window, "Saved", "Supplier payment reminder saved.")
+
     def on_record_purchase(self) -> None:
         sup_id = self.window.cmbPurchSupplier.currentData()
         var_id = self.window.cmbPurchVariant.currentData()
@@ -2074,12 +2682,36 @@ class BillingMainWindow:
             w.tblRetCart.setRowCount(0)
 
     def on_add_return_line(self) -> None:
+        inv_id = self.window.cmbRetInvoice.currentData()
         ret_var_id = self.window.cmbRetVariant.currentData()
         exch_var_id = self.window.cmbExchVariant.currentData()
         if not ret_var_id:
             return
         action_type = self.window.cmbRetType.currentText()
         qty = Decimal(str(int(self.window.spnRetQty.value())))
+        if inv_id:
+            with session_scope() as session:
+                svc = BillingService(session)
+                remaining = svc.get_remaining_return_qty(int(inv_id), int(ret_var_id))
+            already_in_cart = sum(
+                (l.quantity for l in self.return_cart_lines if l.returned_variant_id == int(ret_var_id)),
+                Decimal("0.00"),
+            )
+            avail = remaining - already_in_cart
+            if avail <= 0:
+                QMessageBox.warning(
+                    self.window,
+                    "Already Returned",
+                    "This product has already been fully returned on the selected invoice.",
+                )
+                return
+            if qty > avail:
+                QMessageBox.warning(
+                    self.window,
+                    "Quantity Exceeds Remaining",
+                    f"Only {avail} remaining to return for this item on the selected invoice.",
+                )
+                return
         self.return_cart_lines.append(
             ReturnLineInput(
                 returned_variant_id=int(ret_var_id),
@@ -2211,6 +2843,7 @@ class BillingMainWindow:
         w = self.window
         is_settle = mode == "settle"
         w.frameAddCustRow.setVisible(not is_settle)
+        w.frameCustReminderRow.setVisible(not is_settle)
         w.frameSettleUdhaarRow.setVisible(is_settle)
         w.btnSegAddCust.setProperty("active", not is_settle)
         w.btnSegSettleUdhaar.setProperty("active", is_settle)
@@ -2251,6 +2884,22 @@ class BillingMainWindow:
             w.txtCustName.setText(c.name)
             w.txtCustPhone.setText(c.phone)
             w.txtCustGstin.setText(c.gstin or "")
+            w.spnCustOpeningUdhaar.setValue(float(c.udhaar_balance))
+            w.chkCustReminderEnabled.setChecked(bool(getattr(c, "udhaar_reminder_enabled", True)))
+            cust_days = getattr(c, "udhaar_reminder_days", None)
+            w.spnCustReminderDays.setValue(int(cust_days) if cust_days is not None else -1)
+            next_dt = getattr(c, "next_reminder_date", None)
+            if next_dt is not None:
+                w.chkCustUseNextDate.setChecked(True)
+                w.dateCustNextReminder.setDate(QDate(next_dt.year, next_dt.month, next_dt.day))
+            else:
+                w.chkCustUseNextDate.setChecked(False)
+                w.dateCustNextReminder.setDate(QDate.currentDate())
+            w.txtCustReminderNote.setText(getattr(c, "reminder_note", None) or "")
+            w.lblCustEditingBanner.setText(f"Editing: {c.name} (#{c.id})")
+            w.btnAddCustomer.setVisible(False)
+            w.btnUpdateCustomer.setVisible(True)
+            w.btnCancelCustEdit.setVisible(True)
             w.txtCustSettleSearch.setText(f"{c.name} ({c.phone})")
             w.spnUdhaarPay.setValue(float(c.udhaar_balance))
             if switch_segment:
@@ -2274,12 +2923,24 @@ class BillingMainWindow:
                 if search_q and search_q not in f"{c.name} {c.phone}".lower():
                     continue
                 tbl.insertRow(row_idx)
+                rem_on = bool(getattr(c, "udhaar_reminder_enabled", True))
+                rem_days = getattr(c, "udhaar_reminder_days", None)
+                next_dt = getattr(c, "next_reminder_date", None)
+                if not rem_on:
+                    rem_txt = "Off"
+                elif next_dt:
+                    rem_txt = f"Next: {next_dt.isoformat()}"
+                elif rem_days is not None:
+                    rem_txt = f"On ({rem_days}d)"
+                else:
+                    rem_txt = "On (Default)"
                 vals = [
                     str(c.id),
                     c.name,
                     c.phone,
                     f"{c.udhaar_balance:.2f}",
                     f"{c.store_credit_balance:.2f}",
+                    rem_txt,
                 ]
                 for col_idx, val in enumerate(vals):
                     tbl.setItem(row_idx, col_idx, QTableWidgetItem(val))
@@ -2289,9 +2950,13 @@ class BillingMainWindow:
                 btn_edit.clicked.connect(
                     lambda _=False, cid=c.id: self.load_customer_for_edit(cid)
                 )
-                tbl.setCellWidget(row_idx, 5, btn_edit)
+                tbl.setCellWidget(row_idx, 6, btn_edit)
                 row_idx += 1
-        tbl.setColumnWidth(5, 80)
+        tbl.setColumnWidth(6, 84)
+        hdr = tbl.horizontalHeader()
+        hdr.setStretchLastSection(False)
+        hdr.setSectionResizeMode(1, hdr.ResizeMode.Stretch)
+        hdr.setSectionResizeMode(6, hdr.ResizeMode.Fixed)
         tbl.setSortingEnabled(True)
         self.cust_completer_model.setStringList(suggestions)
         self.refresh_udhaar_history()
@@ -2331,20 +2996,52 @@ class BillingMainWindow:
         tbl.setSortingEnabled(True)
         self.udhaar_hist_completer_model.setStringList(hist_suggestions)
 
+    def _read_customer_reminder_inputs(self) -> tuple[bool, int | None, date | None, str]:
+        w = self.window
+        rem_enabled = w.chkCustReminderEnabled.isChecked()
+        raw_days = w.spnCustReminderDays.value()
+        rem_days = None if raw_days < 0 else int(raw_days)
+        next_dt = w.dateCustNextReminder.date().toPython() if w.chkCustUseNextDate.isChecked() else None
+        rem_note = w.txtCustReminderNote.text().strip()
+        return rem_enabled, rem_days, next_dt, rem_note
+
+    def _clear_customer_form(self) -> None:
+        w = self.window
+        self.editing_customer_id = None
+        w.lblCustEditingBanner.setText("Mode: Adding New Customer")
+        w.btnAddCustomer.setVisible(True)
+        w.btnUpdateCustomer.setVisible(False)
+        w.btnCancelCustEdit.setVisible(False)
+        w.txtCustName.clear()
+        w.txtCustPhone.clear()
+        w.txtCustGstin.clear()
+        w.spnCustOpeningUdhaar.setValue(0.0)
+        w.chkCustReminderEnabled.setChecked(True)
+        w.spnCustReminderDays.setValue(-1)
+        w.chkCustUseNextDate.setChecked(False)
+        w.dateCustNextReminder.setEnabled(False)
+        w.dateCustNextReminder.setDate(QDate.currentDate())
+        w.txtCustReminderNote.clear()
+
     def on_add_customer(self) -> None:
         name = self.window.txtCustName.text().strip()
         phone = self.window.txtCustPhone.text().strip()
         if not name or not phone:
             QMessageBox.warning(self.window, "Validation", "Name and Mobile are required.")
             return
+        rem_enabled, rem_days, next_dt, rem_note = self._read_customer_reminder_inputs()
         with session_scope() as session:
             BillingService(session).create_customer(
-                name=name, phone=phone, gstin=self.window.txtCustGstin.text()
+                name=name,
+                phone=phone,
+                gstin=self.window.txtCustGstin.text(),
+                opening_udhaar=Decimal(str(self.window.spnCustOpeningUdhaar.value())),
+                udhaar_reminder_enabled=rem_enabled,
+                udhaar_reminder_days=rem_days,
+                next_reminder_date=next_dt,
+                reminder_note=rem_note,
             )
-        self.editing_customer_id = None
-        self.window.txtCustName.clear()
-        self.window.txtCustPhone.clear()
-        self.window.txtCustGstin.clear()
+        self._clear_customer_form()
         self.refresh_all()
 
     def on_update_customer(self) -> None:
@@ -2360,22 +3057,56 @@ class BillingMainWindow:
         if not name or not phone:
             QMessageBox.warning(self.window, "Validation", "Name and Mobile are required.")
             return
+        rem_enabled, rem_days, next_dt, rem_note = self._read_customer_reminder_inputs()
         try:
             with session_scope() as session:
-                BillingService(session).update_customer(
+                svc = BillingService(session)
+                svc.update_customer(
                     self.editing_customer_id,
                     name=name,
                     phone=phone,
                     gstin=self.window.txtCustGstin.text(),
+                    udhaar_balance=Decimal(str(self.window.spnCustOpeningUdhaar.value())),
                 )
-            self.editing_customer_id = None
-            self.window.txtCustName.clear()
-            self.window.txtCustPhone.clear()
-            self.window.txtCustGstin.clear()
+                svc.update_customer_reminder(
+                    self.editing_customer_id,
+                    udhaar_reminder_enabled=rem_enabled,
+                    udhaar_reminder_days=rem_days,
+                    next_reminder_date=next_dt,
+                    reminder_note=rem_note,
+                    clear_next_date=not self.window.chkCustUseNextDate.isChecked(),
+                )
+            self._clear_customer_form()
             self.refresh_all()
             QMessageBox.information(self.window, "Updated", "Customer details updated.")
         except Exception as exc:
             QMessageBox.warning(self.window, "Customer Update", str(exc))
+
+    def on_save_customer_reminder(self) -> None:
+        cust_id = self.editing_customer_id
+        if cust_id is None:
+            row = self.window.tblCustomers.currentRow()
+            if row >= 0 and self.window.tblCustomers.item(row, 0):
+                cust_id = int(self.window.tblCustomers.item(row, 0).text())
+        if cust_id is None:
+            QMessageBox.information(
+                self.window,
+                "Select Customer",
+                "Select or click 'Edit' on a customer row first.",
+            )
+            return
+        rem_enabled, rem_days, next_dt, rem_note = self._read_customer_reminder_inputs()
+        with session_scope() as session:
+            BillingService(session).update_customer_reminder(
+                cust_id,
+                udhaar_reminder_enabled=rem_enabled,
+                udhaar_reminder_days=rem_days,
+                next_reminder_date=next_dt,
+                reminder_note=rem_note,
+                clear_next_date=not self.window.chkCustUseNextDate.isChecked(),
+            )
+        self.refresh_all()
+        QMessageBox.information(self.window, "Saved", "Customer-level Udhaar reminder saved.")
 
     def on_pay_udhaar(self) -> None:
         cust_id = self.selected_udhaar_customer_id

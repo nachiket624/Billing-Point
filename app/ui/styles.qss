@@ -1,9 +1,13 @@
 /* Billing Point - Modern Retail POS UI/UX Theme */
 
+QMainWindow, QWidget#centralwidget, QWidget {
+    font-family: "Nirmala UI", "Noto Sans Devanagari", "Segoe UI", sans-serif;
+}
+
 QMainWindow, QWidget#centralwidget {
     background-color: #F1F5F9;
     color: #0F172A;
-    font-family: "Segoe UI", "Inter", sans-serif;
+    font-family: "Nirmala UI", "Noto Sans Devanagari", "Segoe UI", sans-serif;
     font-size: 10pt;
 }
 
@@ -113,21 +117,33 @@ QFrame#cardDashLowStock,
 QFrame#cardDashChanges,
 QFrame#cardDashChart,
 QFrame#cardSettingsProfile,
-QFrame#cardSettingsPrint {
+QFrame#cardSettingsPrint,
+QFrame#cardSettingsDb,
+QFrame#cardSettingsImport {
     background-color: #FFFFFF;
     border: 1px solid #E2E8F0;
     border-radius: 12px;
 }
 
+QScrollArea#scrollArea_settings,
+QWidget#scrollAreaWidgetContents_settings {
+    background-color: transparent;
+    border: none;
+}
+
 QLabel#lblSecStoreTitle,
-QLabel#lblSecPrintTitle {
+QLabel#lblSecPrintTitle,
+QLabel#lblSecDbTitle,
+QLabel#lblSecImportTitle {
     color: #0F172A;
     font-size: 12pt;
     font-weight: 700;
 }
 
 QLabel#lblSecStoreSub,
-QLabel#lblSecPrintSub {
+QLabel#lblSecPrintSub,
+QLabel#lblSecDbSub,
+QLabel#lblSecImportSub {
     color: #64748B;
     font-size: 9pt;
     font-weight: 400;
@@ -285,7 +301,9 @@ QPushButton#btnAddCustomer,
 QPushButton#btnRefreshReports,
 QPushButton#btnExportContext,
 QPushButton#btnDashNewBill,
-QPushButton#btnSaveSettings {
+QPushButton#btnSaveSettings,
+QPushButton#btnSaveDbSettings,
+QPushButton#btnImportCustomersCsv {
     background-color: #2563EB;
     color: #FFFFFF;
     border: none;
@@ -299,7 +317,9 @@ QPushButton#btnAddCustomer:hover,
 QPushButton#btnRefreshReports:hover,
 QPushButton#btnExportContext:hover,
 QPushButton#btnDashNewBill:hover,
-QPushButton#btnSaveSettings:hover {
+QPushButton#btnSaveSettings:hover,
+QPushButton#btnSaveDbSettings:hover,
+QPushButton#btnImportCustomersCsv:hover {
     background-color: #1D4ED8;
 }
 
@@ -351,7 +371,12 @@ QPushButton#btnSegSettleUdhaar[active="true"],
 QPushButton#btnSegNewPurch[active="true"],
 QPushButton#btnSegPaySup[active="true"],
 QPushButton#btnSegRetSingle[active="true"],
-QPushButton#btnSegRetMulti[active="true"] {
+QPushButton#btnSegRetMulti[active="true"],
+QPushButton#btnSetTabStore[active="true"],
+QPushButton#btnSetTabReminders[active="true"],
+QPushButton#btnSetTabDb[active="true"],
+QPushButton#btnSetTabLogsBackup[active="true"],
+QPushButton#btnSetTabImport[active="true"] {
     background-color: #2563EB;
     color: #FFFFFF;
     border: none;
@@ -470,7 +495,7 @@ QFileDialog,
 QPrintPreviewDialog {
     background-color: #FFFFFF;
     color: #0F172A;
-    font-family: "Segoe UI", "Inter", sans-serif;
+    font-family: "Nirmala UI", "Noto Sans Devanagari", "Segoe UI", sans-serif;
     font-size: 10pt;
 }
 
@@ -504,7 +529,100 @@ QToolTip {
     border: 1px solid #334155;
     border-radius: 6px;
     padding: 6px 10px;
-    font-family: "Segoe UI", "Inter", sans-serif;
-    font-size: 9pt;
+    font-family: "Nirmala UI", "Noto Sans Devanagari", "Segoe UI", sans-serif;
+    font-size: 9.5pt;
     font-weight: 500;
+}
+
+/* Customer Details & Udhaar Reminder Sub-panel */
+QFrame#frameCustReminderRow,
+QFrame#frameSupReminderRow {
+    background-color: #F8FAFC;
+    border: 1px solid #CBD5E1;
+    border-radius: 10px;
+}
+
+QLabel#lblCustRemSectionTitle {
+    color: #1E3A8A;
+    font-size: 9.5pt;
+    font-weight: 700;
+}
+
+QLabel#lblCustEditingBanner {
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #BFDBFE;
+    border-radius: 12px;
+    padding: 4px 12px;
+    font-size: 9pt;
+    font-weight: 700;
+}
+
+QLabel#lblCustNameFld,
+QLabel#lblCustPhoneFld,
+QLabel#lblCustGstinFld,
+QLabel#lblCustUdhaarFld,
+QLabel#lblCustRemToggleFld,
+QLabel#lblCustRemIntervalFld,
+QLabel#lblCustRemNextDateFld,
+QLabel#lblCustRemNoteFld {
+    color: #475569;
+    font-size: 8.5pt;
+    font-weight: 700;
+}
+
+QPushButton#btnSaveCustReminder,
+QPushButton#btnSaveSupReminder {
+    background-color: #0F766E;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+
+QPushButton#btnSaveCustReminder:hover,
+QPushButton#btnSaveSupReminder:hover {
+    background-color: #0D9488;
+}
+
+QPushButton#btnUpdateCustomer {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 600;
+}
+
+QPushButton#btnUpdateCustomer:hover {
+    background-color: #1D4ED8;
+}
+
+QPushButton#btnDashWaRemind {
+    background-color: #16A34A;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-weight: 600;
+}
+
+QPushButton#btnDashWaRemind:hover {
+    background-color: #15803D;
+}
+
+QPushButton#btnDashMarkReminded,
+QPushButton#btnDashMarkSupReminded {
+    background-color: #0F766E;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 14px;
+    font-weight: 600;
+}
+
+QPushButton#btnDashMarkReminded:hover,
+QPushButton#btnDashMarkSupReminded:hover {
+    background-color: #0D9488;
 }

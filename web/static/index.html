@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Billing Point - Web POS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -12,8 +15,10 @@
       --bg: #F1F5F9; --card: #FFFFFF; --sidebar: #0F172A; --primary: #2563EB;
       --success: #10B981; --danger: #EF4444; --text: #0F172A; --muted: #64748B; --border: #E2E8F0;
     }
-    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
-    html, body { max-width: 100vw; overflow-x: hidden; }
+    * { box-sizing: border-box; font-family: "Segoe UI", "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Mangal", system-ui, sans-serif; }
+    html, body { max-width: 100vw; overflow-x: hidden; line-height: 1.45; }
+    html[lang="mr"] * { font-family: "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", "Segoe UI", sans-serif; letter-spacing: 0; }
+    html[lang="mr"] button, html[lang="mr"] .btn, html[lang="mr"] th, html[lang="mr"] label { line-height: 1.45; }
     body { margin: 0; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
     .sidebar {
       width: 240px; background: var(--sidebar); color: #CBD5E1; padding: 18px 12px;
@@ -139,10 +144,10 @@
     <!-- DASHBOARD -->
     <section id="page-dashboard" class="page active">
       <div class="row" style="justify-content:space-between; margin-bottom:14px;">
-        <h2 style="margin:0;">Store Dashboard</h2>
+        <h2 style="margin:0;" data-i18n="page_dashboard">Store Dashboard</h2>
         <div class="row">
-          <button class="btn btn-primary" onclick="showPage('pos')">+ New POS Bill</button>
-          <button class="btn" onclick="openScanner()">📷 Scan Barcode</button>
+          <button class="btn btn-primary" data-i18n="btn_new_bill" onclick="showPage('pos')">+ New POS Bill</button>
+          <button class="btn" data-i18n="btn_scan" onclick="openScanner()">📷 Scan Barcode</button>
         </div>
       </div>
       <div class="grid-4">
@@ -154,7 +159,7 @@
       <div class="grid-2">
         <div class="card">
           <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-            <strong>Sales Analytics</strong>
+            <strong data-i18n="lbl_sales_analytics">Sales Analytics</strong>
             <div class="row">
               <select id="chartFilter" onchange="renderChart()">
                 <option value="daily_7d">Daily Sales (7 Days)</option>
@@ -165,31 +170,51 @@
                 <option value="by_brand">Brand Sales</option>
                 <option value="payment_modes">Payment Modes</option>
               </select>
-              <button class="btn" onclick="exportChartCsv()">Export CSV</button>
+              <button class="btn" data-i18n="btn_export_csv" onclick="exportChartCsv()">Export CSV</button>
             </div>
           </div>
           <canvas id="salesChart" height="140"></canvas>
         </div>
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Low Stock Variants</strong><button class="btn btn-sm" onclick="openExportModal('tblDashLow', 'Low Stock', 1)">Export</button></div>
-          <table><thead><tr><th>Barcode</th><th>Product</th><th>Stock</th></tr></thead><tbody id="tblDashLow"></tbody></table>
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong data-i18n="lbl_low_stock">Low Stock Variants</strong><button class="btn btn-sm" data-i18n="btn_export" onclick="openExportModal('tblDashLow', 'Low Stock', 1)">Export</button></div>
+          <table><thead><tr><th data-i18n="col_barcode">Barcode</th><th data-i18n="col_product">Product</th><th data-i18n="col_stock">Stock</th></tr></thead><tbody id="tblDashLow"></tbody></table>
         </div>
       </div>
       <div class="grid-half">
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Recent Invoices</strong><button class="btn btn-sm" onclick="openExportModal('tblDashInv', 'Recent Invoices')">Export</button></div>
-          <table><thead><tr><th>Invoice #</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead><tbody id="tblDashInv"></tbody></table>
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong data-i18n="lbl_recent_invoices">Recent Invoices</strong><button class="btn btn-sm" data-i18n="btn_export" onclick="openExportModal('tblDashInv', 'Recent Invoices')">Export</button></div>
+          <table><thead><tr><th data-i18n="col_invoice_no">Invoice #</th><th data-i18n="col_customer">Customer</th><th data-i18n="col_status">Status</th><th data-i18n="col_total">Total</th></tr></thead><tbody id="tblDashInv"></tbody></table>
         </div>
         <div class="card">
-          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Recent Change Tracking</strong><button class="btn btn-sm" onclick="openExportModal('tblDashChg', 'Recent Changes')">Export</button></div>
-          <table><thead><tr><th>Time</th><th>Ref</th><th>Action</th><th>Summary</th></tr></thead><tbody id="tblDashChg"></tbody></table>
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong data-i18n="lbl_recent_changes">Recent Change Tracking</strong><button class="btn btn-sm" data-i18n="btn_export" onclick="openExportModal('tblDashChg', 'Recent Changes')">Export</button></div>
+          <table><thead><tr><th data-i18n="col_time">Time</th><th data-i18n="col_ref">Ref</th><th data-i18n="col_action">Action</th><th data-i18n="col_summary">Summary</th></tr></thead><tbody id="tblDashChg"></tbody></table>
         </div>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <div>
+            <strong data-i18n="lbl_udhaar_reminders">Udhaar Payment Reminders</strong>
+            <span id="dashRemDueBadge" style="margin-left:8px; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEF3C7; color:#92400E;">0 due</span>
+          </div>
+          <button class="btn btn-sm" data-i18n="btn_export" onclick="openExportModal('tblDashUdhaarRem', 'Udhaar Reminders')">Export</button>
+        </div>
+        <table><thead><tr><th>Reminded</th><th data-i18n="col_customer">Customer</th><th data-i18n="col_phone">Phone</th><th data-i18n="col_pending_udhaar">Pending Udhaar</th><th data-i18n="col_due_date">Due Date</th><th data-i18n="col_status">Status</th><th data-i18n="col_note">Note</th></tr></thead><tbody id="tblDashUdhaarRem"></tbody></table>
+      </div>
+      <div class="card" style="margin-top:14px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <div>
+            <strong>Purchase / Supplier Payment Reminders</strong>
+            <span id="dashSupRemDueBadge" style="margin-left:8px; padding:2px 8px; border-radius:999px; font-size:0.75rem; font-weight:700; background:#FEF3C7; color:#92400E;">0 due</span>
+          </div>
+          <button class="btn btn-sm" data-i18n="btn_export" onclick="openExportModal('tblDashSupRem', 'Supplier Reminders')">Export</button>
+        </div>
+        <table><thead><tr><th>Reminded</th><th>Supplier</th><th>Phone</th><th>Payable Balance</th><th>Due Date</th><th>Status</th><th>Note</th></tr></thead><tbody id="tblDashSupRem"></tbody></table>
       </div>
     </section>
 
     <!-- FAST BILLING (POS) -->
     <section id="page-pos" class="page">
-      <h2 style="margin-top:0;">Fast Billing (POS)</h2>
+      <h2 style="margin-top:0;" data-i18n="page_pos">Fast Billing (POS)</h2>
       <div class="grid-2">
         <div>
           <div class="card">
@@ -226,15 +251,15 @@
           <div class="total-box" id="posGrandTotal">Grand Total: Rs. 0.00</div>
           <div class="pos-pay-grid">
             <div>
-              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Cash (Rs.)</label>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;" data-i18n="lbl_cash">Cash (Rs.)</label>
               <input id="payCash" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
             </div>
             <div>
-              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">UPI (Rs.)</label>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;" data-i18n="lbl_upi">UPI (Rs.)</label>
               <input id="payUpi" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
             </div>
             <div>
-              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Card (Rs.)</label>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;" data-i18n="lbl_card">Card (Rs.)</label>
               <input id="payCard" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
             </div>
           </div>
@@ -253,12 +278,11 @@
               </div>
             </div>
           </div>
-          <button id="btnCheckout" class="btn btn-success" onclick="submitInvoice()">Complete Bill & Save</button>
+          <button id="btnCheckout" class="btn btn-success" data-i18n="btn_checkout" onclick="submitInvoice()">Complete Bill & Save</button>
           <div class="row" style="margin-top:10px;">
-            <button class="btn" style="flex:1;" title="Preview invoice before printing" onclick="previewLastInvoice()">Preview</button>
-            <button class="btn btn-primary" style="flex:1;" title="Print directly to the Desktop computer's configured default printer" onclick="printToDesktopPrinter()">Print</button>
-            <button class="btn btn-wa" style="flex:1;" onclick="shareLastWhatsApp()">WhatsApp</button>
-            <button class="btn btn-danger" onclick="clearCart()">Clear</button>
+            <button class="btn" style="flex:1;" data-i18n="btn_print" title="Preview invoice before printing" onclick="previewLastInvoice()">Preview</button>
+            <button class="btn btn-primary" style="flex:1;" data-i18n="btn_direct_print" title="Print directly to the Desktop computer's configured default printer" onclick="printToDesktopPrinter()">Print</button>
+            <button class="btn btn-danger" data-i18n="btn_clear" onclick="clearCart()">Clear</button>
           </div>
         </div>
       </div>
@@ -266,11 +290,20 @@
 
     <!-- PRODUCTS & STOCK -->
     <section id="page-inventory" class="page">
-      <h2 style="margin-top:0;">Products & Stock</h2>
+      <h2 style="margin-top:0;" data-i18n="page_inventory">Products & Stock</h2>
       <div class="card">
         <div class="row">
           <input id="invName" placeholder="Product Name *" />
-          <input id="invCategory" value="Saree" placeholder="Category" />
+          <input id="invCategory" list="invCatList" value="Saree" placeholder="Category (Pick or type new)" />
+          <datalist id="invCatList">
+            <option value="Saree"></option><option value="Suit"></option><option value="Shirt"></option>
+            <option value="Jeans"></option><option value="Kids Wear"></option><option value="Fabric"></option>
+            <option value="Jewellery"></option><option value="Makeup"></option><option value="Cosmetics"></option>
+            <option value="Bangles"></option><option value="Accessories"></option><option value="Footwear"></option>
+          </datalist>
+          <input id="invBrand" list="invBrandList" placeholder="Brand (Pick or type new)" style="width:140px;" />
+          <datalist id="invBrandList"></datalist>
+          <input id="invUnit" value="PCS" placeholder="Unit (PCS, BOX, GM...)" style="width:120px;" />
           <input id="invBarcode" placeholder="Barcode (Auto if blank)" />
           <input id="invSize" value="Free" placeholder="Size" style="width:90px;" />
           <input id="invColour" value="Default" placeholder="Colour" style="width:100px;" />
@@ -290,7 +323,7 @@
 
     <!-- PURCHASES -->
     <section id="page-purchases" class="page">
-      <h2 style="margin-top:0;">Purchases & Wholesaler Settlements</h2>
+      <h2 style="margin-top:0;" data-i18n="page_purchases">Purchases & Wholesaler Settlements</h2>
       <div class="card">
         <div class="row" style="margin-bottom:10px;">
           <button id="segPurchNew" class="btn btn-primary" onclick="setPurchSegment('new')">Record New Purchase</button>
@@ -313,6 +346,17 @@
           <input id="supPayNotes" placeholder="Notes" style="width:140px;" />
           <button class="btn btn-primary" onclick="recordSupplierPayment()">Record Settlement</button>
         </div>
+        <div style="margin-top:12px; background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:10px;">
+          <div style="font-size:0.84rem; font-weight:700; color:#1E3A8A; margin-bottom:6px;">Supplier Payment Reminder Settings</div>
+          <div class="row">
+            <select id="supRemSupplier" onchange="loadSupplierReminderFields()"></select>
+            <label style="display:flex; align-items:center; gap:5px; font-size:0.84rem; font-weight:600;"><input id="supRemEnabled" type="checkbox" checked /> Remind Payment</label>
+            <input id="supRemDays" type="number" min="0" max="365" placeholder="Days (Store Default)" style="width:165px;" />
+            <input id="supRemNextDate" type="date" style="width:150px;" />
+            <input id="supRemNote" placeholder="Reminder Note" style="min-width:190px;" />
+            <button class="btn btn-primary" onclick="saveSupplierReminder()">Save Reminder</button>
+          </div>
+        </div>
       </div>
       <div class="card"><div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Purchase Entries</strong><button class="btn btn-sm" onclick="openExportModal('tblPurchases', 'Purchases')">Export (CSV/Excel)</button></div><table><thead><tr><th>Purchase #</th><th>Supplier</th><th>Input GST</th><th>Total</th><th>Due</th></tr></thead><tbody id="tblPurchases"></tbody></table></div>
       <div class="card">
@@ -329,7 +373,7 @@
 
     <!-- RETURNS -->
     <section id="page-returns" class="page">
-      <h2 style="margin-top:0;">Returns & Exchange</h2>
+      <h2 style="margin-top:0;" data-i18n="page_returns">Returns & Exchange</h2>
       <div class="card">
         <div class="row" style="margin-bottom:10px;">
           <button id="segRetSingle" class="btn btn-primary" onclick="setRetSegment('single')">Single Item</button>
@@ -353,18 +397,47 @@
 
     <!-- CUSTOMERS -->
     <section id="page-customers" class="page">
-      <h2 style="margin-top:0;">Customers & Udhaar</h2>
+      <h2 style="margin-top:0;" data-i18n="page_customers">Customers & Udhaar</h2>
       <div class="card">
-        <div class="row" style="margin-bottom:10px;">
-          <button id="segCustAdd" class="btn btn-primary" onclick="setCustSegment('add')">Add New Customer</button>
-          <button id="segCustSettle" class="btn" onclick="setCustSegment('settle')">Settle Udhaar</button>
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <div class="row">
+            <button id="segCustAdd" class="btn btn-primary" data-i18n="btn_seg_add_cust" onclick="setCustSegment('add')">Add New Customer</button>
+            <button id="segCustSettle" class="btn" data-i18n="btn_seg_settle_udhaar" onclick="setCustSegment('settle')">Settle Udhaar</button>
+          </div>
+          <span id="custEditBanner" style="padding:4px 12px; border-radius:999px; font-size:0.8rem; font-weight:700; background:#EFF6FF; color:#1D4ED8; border:1px solid #BFDBFE;">Mode: Adding New Customer</span>
         </div>
-        <div id="boxCustAdd" class="row">
-          <input id="custName" placeholder="Customer Name *" />
-          <input id="custPhone" placeholder="Mobile *" />
-          <input id="custGstin" placeholder="GSTIN" />
-          <button id="btnCustSave" class="btn btn-primary" onclick="saveCustomer()">Add Customer</button>
-          <button id="btnCustCancelEdit" class="btn" style="display:none;" onclick="cancelCustEdit()">Cancel</button>
+        <div id="boxCustAdd" style="display:flex; flex-direction:column; gap:12px;">
+          <div class="grid-4" style="margin-bottom:0;">
+            <div><label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Customer Name *</label><input id="custName" placeholder="Enter customer name" style="width:100%;" /></div>
+            <div><label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Mobile Number *</label><input id="custPhone" placeholder="10-digit mobile" style="width:100%;" /></div>
+            <div><label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">GSTIN (Optional)</label><input id="custGstin" placeholder="Optional GSTIN" style="width:100%;" /></div>
+            <div><label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Udhaar Balance (Rs.)</label><input id="custOpeningUdhaar" type="number" min="0" value="0" placeholder="0.00" title="Old/existing Udhaar balance before using this software" style="width:100%;" /></div>
+          </div>
+          <div style="background:#F8FAFC; border:1px solid #CBD5E1; border-radius:10px; padding:12px;">
+            <div style="font-size:0.84rem; font-weight:700; color:#1E3A8A; margin-bottom:8px;">Customer-Level Udhaar Reminder (Overrides Store Default)</div>
+            <div class="grid-4" style="margin-bottom:0;">
+              <div>
+                <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Reminder Status</label>
+                <label style="display:flex; align-items:center; gap:6px; font-weight:600; font-size:0.85rem; min-height:38px;"><input id="custReminderEnabled" type="checkbox" checked /> Remind Udhaar</label>
+              </div>
+              <div>
+                <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Interval (Days)</label>
+                <input id="custReminderDays" type="number" min="0" max="365" placeholder="Store Default" title="Leave blank to use Store Default" style="width:100%;" />
+              </div>
+              <div>
+                <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Next Reminder Date</label>
+                <input id="custNextReminderDate" type="date" style="width:100%;" />
+              </div>
+              <div>
+                <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Reminder Note</label>
+                <input id="custReminderNote" placeholder="e.g. Promised Friday" style="width:100%;" />
+              </div>
+            </div>
+          </div>
+          <div class="row" style="justify-content:flex-end;">
+            <button id="btnCustCancelEdit" class="btn" style="display:none;" onclick="cancelCustEdit()">Cancel</button>
+            <button id="btnCustSave" class="btn btn-primary" onclick="saveCustomer()">+ Add Customer</button>
+          </div>
         </div>
         <div id="boxCustSettle" class="row" style="display:none;">
           <div class="suggestions">
@@ -386,7 +459,7 @@
             <button class="btn btn-sm" onclick="openExportModal('tblCustomers', 'Customer Directory', [4])">Export (CSV/Excel)</button>
           </div>
         </div>
-        <table><thead><tr><th>Name</th><th>Mobile</th><th>Udhaar</th><th>Store Credit</th><th>Settle</th></tr></thead><tbody id="tblCustomers"></tbody></table>
+        <table><thead><tr><th>Name</th><th>Mobile</th><th>Udhaar</th><th>Store Credit</th><th>Reminder</th><th>Settle</th></tr></thead><tbody id="tblCustomers"></tbody></table>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between; margin-bottom:10px;">
@@ -402,7 +475,7 @@
 
     <!-- REPORTS -->
     <section id="page-reports" class="page">
-      <h2 style="margin-top:0;">Reports, Revenue &amp; Profit Analytics</h2>
+      <h2 style="margin-top:0;" data-i18n="page_reports">Reports, Revenue &amp; Profit Analytics</h2>
       <div class="kpis" style="margin-bottom:14px;">
         <div class="kpi"><small>Today's Actual Profit</small><b id="repTodayProfit">Rs. 0.00</b></div>
         <div class="kpi"><small>Week Profit (7 Days)</small><b id="repWeekProfit">Rs. 0.00</b></div>
@@ -446,46 +519,90 @@
     <!-- CHANGE TRACKING -->
     <section id="page-changes" class="page">
       <div class="row" style="justify-content:space-between; margin-bottom:10px;">
-        <h2 style="margin:0;">Change Tracking</h2>
-        <button class="btn btn-primary" onclick="openExportModal('tblChanges', 'Change Tracking Log')">Export (CSV/Excel)</button>
+        <h2 style="margin:0;" data-i18n="page_changes">Change Tracking</h2>
+        <button class="btn btn-primary" data-i18n="btn_export_table" onclick="openExportModal('tblChanges', 'Change Tracking Log')">Export (CSV/Excel)</button>
       </div>
       <div class="card"><table><thead><tr><th>Timestamp</th><th>Entity</th><th>Doc Ref</th><th>Ver</th><th>Action</th><th>Summary</th></tr></thead><tbody id="tblChanges"></tbody></table></div>
     </section>
 
     <!-- SETTINGS -->
     <section id="page-settings" class="page">
-      <h2 style="margin-top:0;">Store Profile & Invoice Settings</h2>
-      <div class="card">
-        <h3 style="margin:0 0 4px;">Store Profile</h3>
-        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;">Business name, contact details, GSTIN, and address shown on customer invoices.</p>
-        <div class="grid-half">
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store Name *</label><input id="setStoreName" style="width:100%;" /></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Tagline / Subtitle</label><input id="setTagline" style="width:100%;" /></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Phone / WhatsApp</label><input id="setPhone" style="width:100%;" /></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store GSTIN</label><input id="setGstin" style="width:100%;" /></div>
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <h2 style="margin:0;" data-i18n="page_settings">Store Profile & Invoice Settings</h2>
+        <div class="row">
+          <button id="btnSetTabStore" class="btn btn-primary" onclick="setSettingsTab('store')">Store &amp; Invoice</button>
+          <button id="btnSetTabReminders" class="btn" onclick="setSettingsTab('reminders')">Udhaar Reminders</button>
+          <button id="btnSetTabImport" class="btn" onclick="setSettingsTab('import')">Import Data</button>
         </div>
-        <div style="margin-top:8px;"><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store Address</label><input id="setAddress" style="width:100%;" /></div>
+      </div>
+      <div id="setTabStore">
+      <div class="card">
+        <h3 style="margin:0 0 4px;" data-i18n="lbl_sec_store">Store Profile</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;" data-i18n="lbl_sec_store_sub">Business name, contact details, GSTIN, and address shown on customer invoices.</p>
+        <div class="grid-half">
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_name">Store Name *</label><input id="setStoreName" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_tagline">Tagline / Subtitle</label><input id="setTagline" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_phone">Phone / WhatsApp</label><input id="setPhone" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_gstin">Store GSTIN</label><input id="setGstin" style="width:100%;" /></div>
+        </div>
+        <div style="margin-top:8px;"><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_address">Store Address</label><input id="setAddress" style="width:100%;" /></div>
       </div>
       <div class="card">
-        <h3 style="margin:0 0 4px;">Invoice & Printer Settings</h3>
-        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;">Configure Thermal or Normal Printer (A4/A3/A5), invoice layout, and footer terms.</p>
+        <h3 style="margin:0 0 4px;" data-i18n="lbl_sec_print">Invoice & Printer Settings</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;" data-i18n="lbl_sec_print_sub">Configure Thermal or Normal Printer (A4/A3/A5), invoice layout, and footer terms.</p>
         <div class="grid-half">
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Printer Type</label><select id="setPrinterType" style="width:100%;"><option>Thermal Printer</option><option>Normal Printer (A4 / A3 / A5)</option></select></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Paper Size</label><select id="setPaperSize" style="width:100%;"><option>Thermal 2-inch (58mm)</option><option>Thermal 3-inch (80mm)</option><option>A6 Quarter-Page</option><option>A5 Half-Page</option><option>A4 Standard</option><option>A3 Large</option></select></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Invoice Layout</label><select id="setLayout" style="width:100%;"><option>Compact POS</option><option>Detailed GST Tax Invoice</option><option>Modern Retail</option></select></div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Invoice Footer / Terms</label><input id="setFooter" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_printer_type">Printer Type</label><select id="setPrinterType" style="width:100%;"><option>Thermal Printer</option><option>Normal Printer (A4 / A3 / A5)</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_paper_size">Paper Size</label><select id="setPaperSize" style="width:100%;"><option>Thermal 2-inch (58mm)</option><option>Thermal 3-inch (80mm)</option><option>A6 Quarter-Page</option><option>A5 Half-Page</option><option>A4 Standard</option><option>A3 Large</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_layout">Invoice Layout</label><select id="setLayout" style="width:100%;"><option>Compact POS</option><option>Detailed GST Tax Invoice</option><option>Modern Retail</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_footer">Invoice Footer / Terms</label><input id="setFooter" style="width:100%;" /></div>
           <div style="display:flex; align-items:center; gap:8px; padding-top:14px;">
             <input id="setShowUdhaarHistory" type="checkbox" checked />
-            <label for="setShowUdhaarHistory" style="font-size:0.82rem;font-weight:700;color:#475569;">Print Customer Credit / Udhaar History by Default</label>
+            <label for="setShowUdhaarHistory" style="font-size:0.82rem;font-weight:700;color:#475569;" data-i18n="lbl_set_show_udhaar">Print Customer Credit / Udhaar History by Default</label>
           </div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Default History Records (Last N)</label><input id="setUdhaarHistoryLimit" type="number" min="1" max="20" value="3" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_udhaar_limit">Default History Records (Last N)</label><input id="setUdhaarHistoryLimit" type="number" min="1" max="20" value="3" style="width:100%;" /></div>
           <div style="display:flex; align-items:center; gap:8px; padding-top:8px;" title="Uncheck for small non-GST stores so 0% GST is applied on all bills">
             <input id="setGstEnabled" type="checkbox" checked />
-            <label for="setGstEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;">Enable GST on Bills (Uncheck for Non-GST Store)</label>
+            <label for="setGstEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;" data-i18n="lbl_set_gst_enabled">Enable GST on Bills (Uncheck for Non-GST Store)</label>
           </div>
-          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Default Desktop Printer</label><select id="setDefaultPrinter" style="width:100%;" title="Printer connected to the Desktop computer used for Print buttons"><option value="">System Default</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_default_printer">Default Desktop Printer</label><select id="setDefaultPrinter" style="width:100%;" title="Printer connected to the Desktop computer used for Print buttons"><option value="">System Default</option></select></div>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:8px;" title="When checked, return/exchange refunds are stored as Store Credit; when unchecked (default), full refund is given">
+            <input id="setStoreCreditEnabled" type="checkbox" />
+            <label for="setStoreCreditEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;" data-i18n="lbl_set_store_credit">Save Return Refund as Store Credit (Uncheck = Full Refund)</label>
+          </div>
         </div>
-        <button class="btn btn-primary" style="margin-top:12px;" onclick="saveSettings()">Save Settings</button>
+        <button class="btn btn-primary" style="margin-top:12px;" data-i18n="btn_save_settings" onclick="saveSettings()">Save Settings</button>
+      </div>
+      </div>
+      <div id="setTabReminders" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 4px;" data-i18n="lbl_sec_rem">Udhaar Reminder Settings</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;" data-i18n="lbl_sec_rem_sub">Configure store-wide Udhaar payment reminder frequency, minimum balance threshold, and WhatsApp message template. Customer-level overrides can be set in Customers.</p>
+        <div class="grid grid-2">
+          <div style="display:flex; align-items:center; gap:8px; padding-top:8px;">
+            <input id="setUdhaarReminderEnabled" type="checkbox" checked />
+            <label for="setUdhaarReminderEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;" data-i18n="lbl_set_rem_enabled">Enable Udhaar Reminders on Dashboard</label>
+          </div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_rem_days">Default Reminder Days</label><input id="setUdhaarReminderDays" type="number" min="0" max="365" value="7" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;" data-i18n="lbl_set_rem_min_amt">Minimum Udhaar to Remind (Rs.)</label><input id="setUdhaarReminderMinAmt" type="number" min="0" step="0.01" value="0" style="width:100%;" /></div>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:8px;">
+            <input id="setSupplierReminderEnabled" type="checkbox" checked />
+            <label for="setSupplierReminderEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;">Enable Purchase / Supplier Payment Reminders on Dashboard</label>
+          </div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Default Supplier Reminder Days</label><input id="setSupplierReminderDays" type="number" min="0" max="365" value="7" style="width:100%;" /></div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px;" data-i18n="btn_save_reminder_settings" onclick="saveSettings()">Save Reminder Settings</button>
+      </div>
+      </div>
+      <div id="setTabImport" style="display:none;">
+      <div class="card">
+        <h3 style="margin:0 0 4px;" data-i18n="lbl_sec_import">Import Data (Customers &amp; Opening Udhaar)</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;" data-i18n="lbl_sec_import_sub">First download the CSV template, fill in customer names, mobile numbers, and opening Udhaar balances (IDs map automatically), then upload and import.</p>
+        <div class="row">
+          <button type="button" class="btn" data-i18n="btn_download_tpl" onclick="window.location.href='/api/customers/import-template'">Download CSV Template</button>
+          <input id="impCustCsvFile" type="file" accept=".csv" />
+          <button type="button" class="btn btn-primary" data-i18n="btn_import_csv" onclick="importCustomersCsv()">Import Customers (CSV)</button>
+        </div>
+      </div>
       </div>
     </section>
   </main>
@@ -597,6 +714,7 @@ async function loadI18n() {
 
 function setLanguage(lang) {
   localStorage.setItem('bp_lang', lang);
+  document.documentElement.lang = lang;
   const sideSel = document.getElementById('sideLang');
   const mobSel = document.getElementById('mobLang');
   if (sideSel) sideSel.value = lang;
@@ -659,6 +777,12 @@ async function refreshAll() {
   document.getElementById('setShowUdhaarHistory').checked = showHist;
   document.getElementById('setUdhaarHistoryLimit').value = histLim;
   document.getElementById('setGstEnabled').checked = window.storeGstEnabled;
+  document.getElementById('setStoreCreditEnabled').checked = settings.store_credit_enabled === true;
+  document.getElementById('setUdhaarReminderEnabled').checked = settings.udhaar_reminder_enabled !== false;
+  document.getElementById('setUdhaarReminderDays').value = settings.udhaar_reminder_days ?? 7;
+  document.getElementById('setUdhaarReminderMinAmt').value = settings.udhaar_reminder_min_amount ?? 0;
+  document.getElementById('setSupplierReminderEnabled').checked = settings.supplier_reminder_enabled !== false;
+  document.getElementById('setSupplierReminderDays').value = settings.supplier_reminder_days ?? 7;
   const pSel = document.getElementById('setDefaultPrinter');
   if (pSel) {
     const printers = (printerInfo && printerInfo.printers) ? printerInfo.printers : [];
@@ -676,14 +800,47 @@ async function refreshAll() {
   document.getElementById('tblDashLow').innerHTML = dash.low_stock.map(v => `<tr><td>${v.barcode}</td><td>${v.name} (${v.variant})</td><td>${v.stock_qty} ${v.unit_type}</td></tr>`).join('');
   document.getElementById('tblDashInv').innerHTML = dash.recent_invoices.map(i => `<tr><td><a href="#" onclick="event.preventDefault(); openInvoiceForEdit(${i.id});" title="Click to edit historical bill" style="color:#2563EB; font-weight:700; text-decoration:underline;">${i.invoice_number}</a></td><td>${i.customer_name}</td><td>${i.status}</td><td>Rs. ${i.grand_total.toFixed(2)}</td></tr>`).join('');
   document.getElementById('tblDashChg').innerHTML = dash.recent_changes.map(c => `<tr><td>${c.timestamp}</td><td>${c.document_ref}</td><td>${c.action}</td><td>${c.summary}</td></tr>`).join('');
+  const rems = dash.udhaar_reminders || [];
+  const dueCount = rems.filter(r => r.is_due).length;
+  const remBadge = document.getElementById('dashRemDueBadge');
+  if (remBadge) {
+    remBadge.textContent = `${dueCount} due`;
+    remBadge.style.background = dueCount > 0 ? '#FEE2E2' : '#DCFCE7';
+    remBadge.style.color = dueCount > 0 ? '#B91C1C' : '#166534';
+  }
+  const remBody = document.getElementById('tblDashUdhaarRem');
+  if (remBody) {
+    remBody.innerHTML = rems.length
+      ? rems.map(r => `<tr style="${r.is_due ? 'background:#FFFBEB;' : ''}"><td><input type="checkbox" title="Mark reminded and move to next cycle" onchange="markCustomerReminded(${r.customer_id})" /></td><td><strong>${r.name}</strong></td><td>${r.phone || ''}</td><td><strong>Rs. ${Number(r.udhaar_balance).toFixed(2)}</strong></td><td>${r.due_date}</td><td><span style="padding:2px 7px; border-radius:999px; font-size:0.75rem; font-weight:700; background:${r.is_due ? '#FEE2E2' : '#E0F2FE'}; color:${r.is_due ? '#B91C1C' : '#0369A1'};">${r.status}</span></td><td>${r.reminder_note || '-'}</td></tr>`).join('')
+      : '<tr><td colspan="7" style="color:#64748B;">No due Udhaar reminders. All caught up!</td></tr>';
+  }
+  const supRems = dash.supplier_reminders || [];
+  const supDueCount = supRems.filter(r => r.is_due).length;
+  const supRemBadge = document.getElementById('dashSupRemDueBadge');
+  if (supRemBadge) {
+    supRemBadge.textContent = `${supDueCount} due`;
+    supRemBadge.style.background = supDueCount > 0 ? '#FEE2E2' : '#DCFCE7';
+    supRemBadge.style.color = supDueCount > 0 ? '#B91C1C' : '#166534';
+  }
+  const supRemBody = document.getElementById('tblDashSupRem');
+  if (supRemBody) {
+    supRemBody.innerHTML = supRems.length
+      ? supRems.map(r => `<tr style="${r.is_due ? 'background:#FFFBEB;' : ''}"><td><input type="checkbox" title="Mark reminded and move to next cycle" onchange="markSupplierReminded(${r.supplier_id})" /></td><td><strong>${r.name}</strong></td><td>${r.phone || ''}</td><td><strong>Rs. ${Number(r.balance_owed).toFixed(2)}</strong></td><td>${r.due_date}</td><td><span style="padding:2px 7px; border-radius:999px; font-size:0.75rem; font-weight:700; background:${r.is_due ? '#FEE2E2' : '#E0F2FE'}; color:${r.is_due ? '#B91C1C' : '#0369A1'};">${r.status}</span></td><td>${r.reminder_note || '-'}</td></tr>`).join('')
+      : '<tr><td colspan="7" style="color:#64748B;">No due supplier payment reminders. All caught up!</td></tr>';
+  }
   renderChart();
 
   // Dropdowns & Inventory
   document.getElementById('posCustomer').innerHTML = customers.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
   document.getElementById('posEditInv').innerHTML = invoices.map(i => `<option value="${i.id}">${i.invoice_number} - ${i.customer_name}</option>`).join('');
   document.getElementById('retInvoice').innerHTML = document.getElementById('posEditInv').innerHTML;
+  allSuppliers = suppliers;
   document.getElementById('purchSupplier').innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name} (Owed: Rs.${s.balance_owed.toFixed(2)})</option>`).join('');
   document.getElementById('supPaySupplier').innerHTML = document.getElementById('purchSupplier').innerHTML;
+  if (document.getElementById('supRemSupplier')) {
+    document.getElementById('supRemSupplier').innerHTML = document.getElementById('purchSupplier').innerHTML;
+    loadSupplierReminderFields();
+  }
   const sd = document.getElementById('supPayDate'); if (sd && !sd.value) sd.value = new Date().toISOString().slice(0, 10);
   renderSupplierPayments();
   const vOpts = variants.map(v => `<option value="${v.id}">${v.barcode} - ${v.name} (${v.size}/${v.colour})</option>`).join('');
@@ -953,12 +1110,6 @@ async function printToDesktopPrinter() {
   }
 }
 
-async function shareLastWhatsApp() {
-  if (!lastInvoiceId) return alert('Complete or load an invoice first');
-  const inv = await api(`/api/invoices/${lastInvoiceId}`);
-  window.open(inv.whatsapp_url, '_blank');
-}
-
 let scannerBusy = false;
 let refocusTimer = null;
 
@@ -1195,6 +1346,8 @@ async function addVariant() {
     await api('/api/variants', { method: 'POST', body: JSON.stringify({
       name: document.getElementById('invName').value,
       category: document.getElementById('invCategory').value,
+      brand: document.getElementById('invBrand').value,
+      unit_type: document.getElementById('invUnit').value.trim() || 'PCS',
       barcode: document.getElementById('invBarcode').value,
       size: document.getElementById('invSize').value,
       colour: document.getElementById('invColour').value,
@@ -1309,7 +1462,12 @@ async function processReturn() {
 function renderCustomerTables() {
   const cq = (document.getElementById('custTableSearch')?.value || '').trim().toLowerCase();
   const filteredC = cq ? allCustomers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes(cq)) : allCustomers;
-  document.getElementById('tblCustomers').innerHTML = filteredC.map(c => `<tr><td>${c.name}</td><td>${c.phone}</td><td>Rs. ${c.udhaar_balance.toFixed(2)}</td><td>Rs. ${c.store_credit_balance.toFixed(2)}</td><td class="row"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm" onclick="settleUdhaar(${c.id})">Pay</button></td></tr>`).join('');
+  document.getElementById('tblCustomers').innerHTML = filteredC.map(c => {
+    const remTxt = (c.udhaar_reminder_enabled === false)
+      ? '<span style="color:#64748B;">Off</span>'
+      : (c.next_reminder_date ? `Next: ${c.next_reminder_date}` : (c.udhaar_reminder_days != null ? `On (${c.udhaar_reminder_days}d)` : 'On (Default)'));
+    return `<tr><td>${c.name}</td><td>${c.phone}</td><td>Rs. ${c.udhaar_balance.toFixed(2)}</td><td>Rs. ${c.store_credit_balance.toFixed(2)}</td><td>${remTxt}</td><td class="row"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm" onclick="settleUdhaar(${c.id})">Pay</button></td></tr>`;
+  }).join('');
 
   const hq = (document.getElementById('udhaarHistSearch')?.value || '').trim().toLowerCase();
   const filteredH = hq ? allUdhaarHist.filter(u => `${u.receipt_number} ${u.payment_date} ${u.customer_name} ${u.payment_mode} ${u.notes || ''}`.toLowerCase().includes(hq)) : allUdhaarHist;
@@ -1377,7 +1535,14 @@ function editCustomer(id) {
   document.getElementById('custName').value = c.name;
   document.getElementById('custPhone').value = c.phone;
   document.getElementById('custGstin').value = c.gstin || '';
-  document.getElementById('btnCustSave').textContent = 'Update Customer';
+  document.getElementById('custOpeningUdhaar').value = Number(c.udhaar_balance || 0).toFixed(2);
+  document.getElementById('custReminderEnabled').checked = c.udhaar_reminder_enabled !== false;
+  document.getElementById('custReminderDays').value = c.udhaar_reminder_days != null ? c.udhaar_reminder_days : '';
+  document.getElementById('custNextReminderDate').value = c.next_reminder_date || '';
+  document.getElementById('custReminderNote').value = c.reminder_note || '';
+  const banner = document.getElementById('custEditBanner');
+  if (banner) banner.textContent = `Editing: ${c.name} (#${c.id})`;
+  document.getElementById('btnCustSave').textContent = 'Save Changes';
   document.getElementById('btnCustCancelEdit').style.display = 'inline-block';
 }
 
@@ -1386,18 +1551,47 @@ function cancelCustEdit() {
   document.getElementById('custName').value = '';
   document.getElementById('custPhone').value = '';
   document.getElementById('custGstin').value = '';
-  document.getElementById('btnCustSave').textContent = 'Add Customer';
+  document.getElementById('custOpeningUdhaar').value = '0';
+  document.getElementById('custReminderEnabled').checked = true;
+  document.getElementById('custReminderDays').value = '';
+  document.getElementById('custNextReminderDate').value = '';
+  document.getElementById('custReminderNote').value = '';
+  const banner = document.getElementById('custEditBanner');
+  if (banner) banner.textContent = 'Mode: Adding New Customer';
+  document.getElementById('btnCustSave').textContent = '+ Add Customer';
   document.getElementById('btnCustCancelEdit').style.display = 'none';
 }
 
 async function saveCustomer() {
+  const udhVal = parseFloat(document.getElementById('custOpeningUdhaar').value || '0');
+  const remDaysRaw = document.getElementById('custReminderDays').value.trim();
+  const remDays = remDaysRaw === '' ? null : Math.max(0, parseInt(remDaysRaw, 10));
+  const nextDate = document.getElementById('custNextReminderDate').value || null;
+  const remNote = document.getElementById('custReminderNote').value.trim() || null;
+  const remEnabled = document.getElementById('custReminderEnabled').checked;
   const payload = {
     name: document.getElementById('custName').value,
     phone: document.getElementById('custPhone').value,
     gstin: document.getElementById('custGstin').value,
+    opening_udhaar: isNaN(udhVal) ? 0 : Math.max(0, udhVal),
+    udhaar_balance: editingCustomerId ? (isNaN(udhVal) ? 0 : Math.max(0, udhVal)) : null,
+    udhaar_reminder_enabled: remEnabled,
+    udhaar_reminder_days: remDays,
+    next_reminder_date: nextDate,
+    reminder_note: remNote,
   };
   if (editingCustomerId) {
     await api(`/api/customers/${editingCustomerId}`, { method: 'PUT', body: JSON.stringify(payload) });
+    await api(`/api/customers/${editingCustomerId}/reminder`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        udhaar_reminder_enabled: remEnabled,
+        udhaar_reminder_days: remDays,
+        next_reminder_date: nextDate,
+        reminder_note: remNote,
+        clear_next_date: !nextDate,
+      }),
+    });
   } else {
     await api('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
   }
@@ -1475,6 +1669,76 @@ function renderReportsSection(reports) {
   }
 }
 
+async function importCustomersCsv() {
+  const fileEl = document.getElementById('impCustCsvFile');
+  const file = fileEl && fileEl.files && fileEl.files[0];
+  if (!file) return alert('Select a .csv file first.');
+  try {
+    const csvText = await file.text();
+    const res = await api('/api/customers/import-csv', {
+      method: 'POST',
+      body: JSON.stringify({ csv_text: csvText }),
+    });
+    fileEl.value = '';
+    await refreshAll();
+    let msg = `Import Complete:\n• Created: ${res.created}\n• Updated: ${res.updated}\n• Skipped: ${res.skipped}`;
+    if (res.errors && res.errors.length) msg += `\n\nNotes:\n• ${res.errors.join('\n• ')}`;
+    alert(msg);
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function markCustomerReminded(customerId) {
+  await api(`/api/customers/${customerId}/mark-reminded`, { method: 'POST', body: JSON.stringify({}) });
+  await refreshAll();
+}
+
+async function markSupplierReminded(supplierId) {
+  await api(`/api/suppliers/${supplierId}/mark-reminded`, { method: 'POST', body: JSON.stringify({}) });
+  await refreshAll();
+}
+
+let allSuppliers = [];
+
+function loadSupplierReminderFields() {
+  const sid = parseInt(document.getElementById('supRemSupplier')?.value || '0', 10);
+  const s = allSuppliers.find(x => x.id === sid);
+  if (!s) return;
+  document.getElementById('supRemEnabled').checked = s.payment_reminder_enabled !== false;
+  document.getElementById('supRemDays').value = s.payment_reminder_days != null ? s.payment_reminder_days : '';
+  document.getElementById('supRemNextDate').value = s.next_reminder_date || '';
+  document.getElementById('supRemNote').value = s.reminder_note || '';
+}
+
+async function saveSupplierReminder() {
+  const sid = parseInt(document.getElementById('supRemSupplier')?.value || '0', 10);
+  if (!sid) return;
+  const daysRaw = document.getElementById('supRemDays').value.trim();
+  const nextDate = document.getElementById('supRemNextDate').value || null;
+  await api(`/api/suppliers/${sid}/reminder`, {
+    method: 'PUT',
+    body: JSON.stringify({
+      payment_reminder_enabled: document.getElementById('supRemEnabled').checked,
+      payment_reminder_days: daysRaw === '' ? null : Math.max(0, parseInt(daysRaw, 10)),
+      next_reminder_date: nextDate,
+      reminder_note: document.getElementById('supRemNote').value.trim() || null,
+      clear_next_date: !nextDate,
+    }),
+  });
+  await refreshAll();
+  alert('Supplier payment reminder saved!');
+}
+
+function setSettingsTab(tab) {
+  document.getElementById('setTabStore').style.display = tab === 'store' ? 'block' : 'none';
+  document.getElementById('setTabReminders').style.display = tab === 'reminders' ? 'block' : 'none';
+  document.getElementById('setTabImport').style.display = tab === 'import' ? 'block' : 'none';
+  document.getElementById('btnSetTabStore').className = tab === 'store' ? 'btn btn-primary' : 'btn';
+  document.getElementById('btnSetTabReminders').className = tab === 'reminders' ? 'btn btn-primary' : 'btn';
+  document.getElementById('btnSetTabImport').className = tab === 'import' ? 'btn btn-primary' : 'btn';
+}
+
 async function saveSettings() {
   await api('/api/settings', { method: 'PUT', body: JSON.stringify({
     store_name: document.getElementById('setStoreName').value,
@@ -1489,6 +1753,12 @@ async function saveSettings() {
     show_udhaar_history: document.getElementById('setShowUdhaarHistory').checked,
     udhaar_history_limit: Math.max(1, Math.min(20, parseInt(document.getElementById('setUdhaarHistoryLimit').value || '3', 10))),
     gst_enabled: document.getElementById('setGstEnabled').checked,
+    store_credit_enabled: document.getElementById('setStoreCreditEnabled').checked,
+    udhaar_reminder_enabled: document.getElementById('setUdhaarReminderEnabled').checked,
+    udhaar_reminder_days: Math.max(0, Math.min(365, parseInt(document.getElementById('setUdhaarReminderDays').value || '7', 10))),
+    udhaar_reminder_min_amount: Math.max(0, parseFloat(document.getElementById('setUdhaarReminderMinAmt').value || '0')),
+    supplier_reminder_enabled: document.getElementById('setSupplierReminderEnabled').checked,
+    supplier_reminder_days: Math.max(0, Math.min(365, parseInt(document.getElementById('setSupplierReminderDays').value || '7', 10))),
     default_printer_name: document.getElementById('setDefaultPrinter')?.value || null,
   })});
   await refreshAll();

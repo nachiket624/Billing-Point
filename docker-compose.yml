@@ -1,0 +1,70 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: billing_point_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-root_pass}
+      MYSQL_DATABASE: ${DB_NAME:-billing_point}
+      MYSQL_USER: ${DB_USER:-billing_user}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-billing_pass}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD:-root_pass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  adminer:
+    image: adminer:latest
+    container_name: billing_point_adminer
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+
+  app:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: billing_point_app
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Billing Point}
+      APP_ENV: ${APP_ENV:-development}
+      APP_ACTOR: ${APP_ACTOR:-admin}
+      DATABASE_URL: mysql+pymysql://${DB_USER:-billing_user}:${DB_PASSWORD:-billing_pass}@mysql:3306/${DB_NAME:-billing_point}?charset=utf8mb4
+      QT_QPA_PLATFORM: offscreen
+    volumes:
+      - .:/app
+
+  web:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    container_name: billing_point_web
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      APP_NAME: ${APP_NAME:-Billing Point}
+      APP_ENV: ${APP_ENV:-development}
+      APP_ACTOR: ${APP_ACTOR:-web-pos}
+      DATABASE_URL: mysql+pymysql://${DB_USER:-billing_user}:${DB_PASSWORD:-billing_pass}@mysql:3306/${DB_NAME:-billing_point}?charset=utf8mb4
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    command: ["uvicorn", "web.server:app", "--host", "0.0.0.0", "--port", "8000"]
+
+volumes:
+  mysql_data:

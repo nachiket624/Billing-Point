@@ -1,0 +1,1310 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>MainWindow</class>
+ <widget class="QMainWindow" name="MainWindow">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>1320</width>
+    <height>840</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Billing Point - Clothing &amp; Textile POS</string>
+  </property>
+  <widget class="QWidget" name="centralwidget">
+   <layout class="QHBoxLayout" name="horizontalLayout_root">
+    <property name="spacing"><number>0</number></property>
+    <property name="leftMargin"><number>0</number></property>
+    <property name="topMargin"><number>0</number></property>
+    <property name="rightMargin"><number>0</number></property>
+    <property name="bottomMargin"><number>0</number></property>
+    <item>
+     <widget class="QFrame" name="frameSidebar">
+      <property name="minimumSize"><size><width>68</width><height>0</height></size></property>
+      <property name="maximumSize"><size><width>240</width><height>16777215</height></size></property>
+      <layout class="QVBoxLayout" name="verticalLayout_sidebar">
+       <property name="spacing"><number>8</number></property>
+       <property name="leftMargin"><number>12</number></property>
+       <property name="topMargin"><number>16</number></property>
+       <property name="rightMargin"><number>12</number></property>
+       <property name="bottomMargin"><number>16</number></property>
+       <item>
+        <layout class="QHBoxLayout" name="horizontalLayout_brand">
+         <item>
+          <widget class="QLabel" name="lblBrandTitle">
+           <property name="text"><string>Billing Point</string></property>
+           <property name="wordWrap"><bool>true</bool></property>
+          </widget>
+         </item>
+         <item>
+          <widget class="QPushButton" name="btnToggleSidebar">
+           <property name="maximumSize"><size><width>36</width><height>32</height></size></property>
+           <property name="text"><string>☰</string></property>
+           <property name="toolTip"><string>Collapse / Expand Sidebar</string></property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblBrandSub">
+         <property name="text"><string>Clothing &amp; Textile POS</string></property>
+         <property name="wordWrap"><bool>true</bool></property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QListWidget" name="navList">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>1</verstretch>
+          </sizepolicy>
+         </property>
+         <property name="verticalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+         <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarAlwaysOff</enum></property>
+         <property name="currentRow"><number>0</number></property>
+         <item><property name="text"><string>Dashboard</string></property></item>
+         <item><property name="text"><string>Fast Billing (POS)</string></property></item>
+         <item><property name="text"><string>Products &amp; Stock</string></property></item>
+         <item><property name="text"><string>Purchases</string></property></item>
+         <item><property name="text"><string>Returns &amp; Exchange</string></property></item>
+         <item><property name="text"><string>Customers &amp; Udhaar</string></property></item>
+         <item><property name="text"><string>Reports &amp; GST</string></property></item>
+         <item><property name="text"><string>Change Tracking</string></property></item>
+         <item><property name="text"><string>Store Settings</string></property></item>
+        </widget>
+       </item>
+       <item>
+        <widget class="QComboBox" name="cmbLanguage">
+         <item><property name="text"><string>English</string></property></item>
+         <item><property name="text"><string>मराठी (Marathi)</string></property></item>
+        </widget>
+       </item>
+       <item>
+        <widget class="QLabel" name="lblHeaderBadge">
+         <property name="text"><string>Today: Rs. 0.00 | 0 Bills</string></property>
+         <property name="wordWrap"><bool>true</bool></property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </item>
+    <item>
+     <widget class="QStackedWidget" name="stackedPages">
+      <property name="currentIndex"><number>0</number></property>
+
+      <!-- PAGE 0: DASHBOARD -->
+      <widget class="QWidget" name="pageDashboard">
+       <layout class="QVBoxLayout" name="verticalLayout_dashPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_dashHdr">
+          <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Store Dashboard</string></property></widget></item>
+          <item><spacer name="horizontalSpacer_dash"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+          <item><widget class="QPushButton" name="btnDashNewBill"><property name="text"><string>+ New POS Bill</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnDashAddProduct"><property name="text"><string>+ Add Product</string></property></widget></item>
+          <item><widget class="QPushButton" name="btnDashNewPurchase"><property name="text"><string>Record Purchase</string></property></widget></item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_dashKpis">
+          <property name="spacing"><number>12</number></property>
+          <item>
+           <widget class="QFrame" name="dashKpiSales">
+            <layout class="QVBoxLayout" name="verticalLayout_dk1">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>TODAY'S SALES</string></property></widget></item>
+             <item><widget class="QLabel" name="lblDashSalesVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="dashKpiCash">
+            <layout class="QVBoxLayout" name="verticalLayout_dk2">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>CASH IN HAND</string></property></widget></item>
+             <item><widget class="QLabel" name="lblDashCashVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="dashKpiUdhaar">
+            <layout class="QVBoxLayout" name="verticalLayout_dk3">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>TOTAL UDHAAR OWED</string></property></widget></item>
+             <item><widget class="QLabel" name="lblDashUdhaarVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="dashKpiLowStock">
+            <layout class="QVBoxLayout" name="verticalLayout_dk4">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>LOW STOCK ALERTS</string></property></widget></item>
+             <item><widget class="QLabel" name="lblDashLowStockVal"><property name="text"><string>0 Items</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_dashMid" stretch="2,1">
+          <property name="spacing"><number>14</number></property>
+          <item>
+           <widget class="QFrame" name="cardDashChart">
+            <property name="minimumSize"><size><width>520</width><height>300</height></size></property>
+            <layout class="QVBoxLayout" name="verticalLayout_dChart">
+             <property name="leftMargin"><number>16</number></property><property name="topMargin"><number>14</number></property><property name="rightMargin"><number>16</number></property><property name="bottomMargin"><number>14</number></property>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_chartHdr">
+               <item><widget class="QLabel" name="lblDashChartTitle"><property name="text"><string>Sales Analytics</string></property></widget></item>
+               <item><spacer name="horizontalSpacer_chart"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+               <item>
+                <widget class="QComboBox" name="cmbDashChartFilter">
+                 <item><property name="text"><string>Daily Sales (7 Days)</string></property></item>
+                 <item><property name="text"><string>Daily Sales (30 Days)</string></property></item>
+                 <item><property name="text"><string>Daily Profit (14 Days)</string></property></item>
+                 <item><property name="text"><string>Top Selling Products</string></property></item>
+                 <item><property name="text"><string>Category Sales</string></property></item>
+                 <item><property name="text"><string>Brand Sales</string></property></item>
+                 <item><property name="text"><string>Payment Modes</string></property></item>
+                </widget>
+               </item>
+               <item><widget class="QPushButton" name="btnDashExportChart"><property name="text"><string>Export Data (CSV/Excel)</string></property></widget></item>
+              </layout>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="cardDashLowStock">
+            <layout class="QVBoxLayout" name="verticalLayout_dLow">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_dLowHdr">
+               <item><widget class="QLabel" name="lblSectionInv"><property name="text"><string>Low Stock Variants</string></property></widget></item>
+               <item><spacer name="horizontalSpacer_dLow"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+               <item><widget class="QPushButton" name="btnExportDashLow"><property name="text"><string>Export</string></property></widget></item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QTableWidget" name="tblDashLowStock">
+               <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+               <column><property name="text"><string>Barcode</string></property></column>
+               <column><property name="text"><string>Product</string></property></column>
+               <column><property name="text"><string>Size / Colour</string></property></column>
+               <column><property name="text"><string>Stock</string></property></column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_dashBottom" stretch="1,1">
+          <property name="spacing"><number>14</number></property>
+          <item>
+           <widget class="QFrame" name="cardDashInvoices">
+            <layout class="QVBoxLayout" name="verticalLayout_dInv">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_dInvHdr">
+               <item><widget class="QLabel" name="lblSectionCheckout"><property name="text"><string>Recent Invoices</string></property></widget></item>
+               <item><spacer name="horizontalSpacer_dInv"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+               <item><widget class="QPushButton" name="btnExportDashInv"><property name="text"><string>Export</string></property></widget></item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QTableWidget" name="tblDashRecentInvoices">
+               <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+               <column><property name="text"><string>Invoice #</string></property></column>
+               <column><property name="text"><string>Customer</string></property></column>
+               <column><property name="text"><string>Status</string></property></column>
+               <column><property name="text"><string>Grand Total</string></property></column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="cardDashChanges">
+            <layout class="QVBoxLayout" name="verticalLayout_dChg">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_dChgHdr">
+               <item><widget class="QLabel" name="lblSectionPurch"><property name="text"><string>Recent Change Tracking Activity</string></property></widget></item>
+               <item><spacer name="horizontalSpacer_dChg"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+               <item><widget class="QPushButton" name="btnExportDashChg"><property name="text"><string>Export</string></property></widget></item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QTableWidget" name="tblDashRecentChanges">
+               <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+               <column><property name="text"><string>Timestamp</string></property></column>
+               <column><property name="text"><string>Entity</string></property></column>
+               <column><property name="text"><string>Document Ref</string></property></column>
+               <column><property name="text"><string>Action</string></property></column>
+               <column><property name="text"><string>Summary</string></property></column>
+              </widget>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 1: FAST BILLING (POS) -->
+      <widget class="QWidget" name="pagePOS">
+       <layout class="QVBoxLayout" name="verticalLayout_posPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item>
+         <widget class="QLabel" name="lblPageTitle">
+          <property name="text"><string>Fast Billing (POS)</string></property>
+         </widget>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_posSplit" stretch="2,1">
+          <property name="spacing"><number>16</number></property>
+          <item>
+           <layout class="QVBoxLayout" name="verticalLayout_posLeft">
+            <property name="spacing"><number>12</number></property>
+            <item>
+             <widget class="QFrame" name="cardPosSearch">
+              <layout class="QHBoxLayout" name="horizontalLayout_posSearch">
+               <property name="leftMargin"><number>14</number></property>
+               <property name="topMargin"><number>12</number></property>
+               <property name="rightMargin"><number>14</number></property>
+               <property name="bottomMargin"><number>12</number></property>
+               <item>
+                <widget class="QLineEdit" name="txtPosSearch">
+                 <property name="placeholderText"><string>Scan barcode or search item name / SKU...</string></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QDoubleSpinBox" name="spnPosQty">
+                 <property name="prefix"><string>Qty: </string></property>
+                 <property name="decimals"><number>0</number></property>
+                 <property name="minimum"><double>1.00</double></property>
+                 <property name="maximum"><double>9999.00</double></property>
+                 <property name="value"><double>1.00</double></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QDoubleSpinBox" name="spnPosItemDisc">
+                 <property name="prefix"><string>Disc Rs. </string></property>
+                 <property name="maximum"><double>99999.00</double></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btnPosAddItem">
+                 <property name="text"><string>+ Add</string></property>
+                </widget>
+               </item>
+               <item>
+                <widget class="QPushButton" name="btnPosRemoveItem">
+                 <property name="text"><string>Remove</string></property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+            <item>
+             <widget class="QFrame" name="cardPosCart">
+              <layout class="QVBoxLayout" name="verticalLayout_cartCard">
+               <property name="leftMargin"><number>12</number></property>
+               <property name="topMargin"><number>12</number></property>
+               <property name="rightMargin"><number>12</number></property>
+               <property name="bottomMargin"><number>12</number></property>
+               <item>
+                <widget class="QTableWidget" name="tblPosCart">
+                 <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+                 <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+                 <column><property name="text"><string>ID</string></property></column>
+                 <column><property name="text"><string>Item (Size / Colour)</string></property></column>
+                 <column><property name="text"><string>Unit</string></property></column>
+                 <column><property name="text"><string>Qty</string></property></column>
+                 <column><property name="text"><string>Rate</string></property></column>
+                 <column><property name="text"><string>Disc</string></property></column>
+                 <column><property name="text"><string>GST %</string></property></column>
+                 <column><property name="text"><string>Line Total</string></property></column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </item>
+           </layout>
+          </item>
+          <item>
+           <widget class="QFrame" name="cardPosCheckout">
+            <layout class="QVBoxLayout" name="verticalLayout_checkout">
+             <property name="spacing"><number>12</number></property>
+             <property name="leftMargin"><number>16</number></property>
+             <property name="topMargin"><number>16</number></property>
+             <property name="rightMargin"><number>16</number></property>
+             <property name="bottomMargin"><number>16</number></property>
+             <item>
+              <widget class="QLabel" name="lblSectionCheckout">
+               <property name="text"><string>Customer &amp; Bill Summary</string></property>
+              </widget>
+             </item>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_posSegment">
+               <item><widget class="QPushButton" name="btnSegNewBill"><property name="text"><string>New Bill</string></property></widget></item>
+               <item><widget class="QPushButton" name="btnSegEditBill"><property name="text"><string>Edit Historical Bill</string></property></widget></item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QFrame" name="frameEditBillRow">
+               <layout class="QHBoxLayout" name="horizontalLayout_editInv">
+                <property name="leftMargin"><number>0</number></property>
+                <property name="topMargin"><number>0</number></property>
+                <property name="rightMargin"><number>0</number></property>
+                <property name="bottomMargin"><number>0</number></property>
+                <item><widget class="QComboBox" name="cmbPosEditInvoice"/></item>
+                <item><widget class="QPushButton" name="btnPosLoadEdit"><property name="text"><string>Load Bill</string></property></widget></item>
+               </layout>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLineEdit" name="txtPosCustSearch">
+               <property name="placeholderText"><string>🔍 Search customer by name or mobile...</string></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QComboBox" name="cmbPosCustomer"/>
+             </item>
+             <item>
+              <widget class="QDoubleSpinBox" name="spnPosBillDiscount">
+               <property name="prefix"><string>Bill Discount: Rs. </string></property>
+               <property name="maximum"><double>999999.00</double></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="lblPosGrandTotal">
+               <property name="text"><string>Grand Total: Rs. 0.00</string></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="lblSectionPay">
+               <property name="text"><string>Split Payment (Cash / UPI / Card / Credit)</string></property>
+              </widget>
+             </item>
+             <item>
+              <layout class="QGridLayout" name="gridLayout_pay">
+               <property name="spacing"><number>8</number></property>
+               <item row="0" column="0"><widget class="QDoubleSpinBox" name="spnPayCash"><property name="prefix"><string>Cash Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+               <item row="0" column="1"><widget class="QDoubleSpinBox" name="spnPayUpi"><property name="prefix"><string>UPI Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+               <item row="1" column="0"><widget class="QDoubleSpinBox" name="spnPayCard"><property name="prefix"><string>Card Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+               <item row="1" column="1"><widget class="QDoubleSpinBox" name="spnPayCredit"><property name="prefix"><string>Credit Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+              </layout>
+             </item>
+             <item>
+              <widget class="QLabel" name="lblPosUdhaarPreview">
+               <property name="text"><string>Udhaar / Balance Due: Rs. 0.00</string></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLabel" name="lblPosCostWarning">
+               <property name="text"><string></string></property>
+               <property name="wordWrap"><bool>true</bool></property>
+               <property name="styleSheet"><string>color: #B91C1C; background-color: #FEF2F2; border: 1px solid #FECACA; border-radius: 6px; padding: 6px 8px; font-weight: 600;</string></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnPosAdvancedPrint">
+               <property name="text"><string>⚙ Advanced Print Options</string></property>
+               <property name="checkable"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QFrame" name="frmPosAdvancedPrint">
+               <layout class="QGridLayout" name="gridLayout_posAdvPrint">
+                <property name="leftMargin"><number>6</number></property>
+                <property name="topMargin"><number>4</number></property>
+                <property name="rightMargin"><number>6</number></property>
+                <property name="bottomMargin"><number>4</number></property>
+                <item row="0" column="0" colspan="2">
+                 <widget class="QCheckBox" name="chkPosShowUdhaarHistory">
+                  <property name="text"><string>Include Credit / Udhaar History on Bill</string></property>
+                  <property name="checked"><bool>true</bool></property>
+                 </widget>
+                </item>
+                <item row="1" column="0">
+                 <widget class="QLabel" name="lblPosUdhaarLimit">
+                  <property name="text"><string>History Records (Last N):</string></property>
+                 </widget>
+                </item>
+                <item row="1" column="1">
+                 <widget class="QSpinBox" name="spnPosUdhaarHistoryLimit">
+                  <property name="minimum"><number>1</number></property>
+                  <property name="maximum"><number>20</number></property>
+                  <property name="value"><number>3</number></property>
+                 </widget>
+                </item>
+               </layout>
+              </widget>
+             </item>
+             <item>
+              <spacer name="verticalSpacer_checkout">
+               <property name="orientation"><enum>Qt::Vertical</enum></property>
+               <property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property>
+              </spacer>
+             </item>
+             <item>
+              <widget class="QPushButton" name="btnPosCheckout">
+               <property name="text"><string>Complete Bill &amp; Save</string></property>
+              </widget>
+             </item>
+             <item>
+              <layout class="QHBoxLayout" name="horizontalLayout_posActions">
+               <item><widget class="QPushButton" name="btnPosThermal"><property name="text"><string>Preview</string></property></widget></item>
+               <item><widget class="QPushButton" name="btnPosPrintDirect"><property name="text"><string>Print</string></property></widget></item>
+               <item><widget class="QPushButton" name="btnPosWhatsApp"><property name="text"><string>WhatsApp</string></property></widget></item>
+               <item><widget class="QPushButton" name="btnPosClear"><property name="text"><string>Clear</string></property></widget></item>
+              </layout>
+             </item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 1: PRODUCTS & STOCK -->
+      <widget class="QWidget" name="pageInventory">
+       <layout class="QVBoxLayout" name="verticalLayout_invPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Products &amp; Stock Variants</string></property></widget></item>
+        <item><widget class="QLabel" name="lblLowStockAlert"><property name="text"><string>Low Stock Alerts: Checking...</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardInvForm">
+          <layout class="QGridLayout" name="gridLayout_invForm">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item row="0" column="0"><widget class="QLineEdit" name="txtInvSku"><property name="placeholderText"><string>SKU *</string></property></widget></item>
+           <item row="0" column="1"><widget class="QLineEdit" name="txtInvName"><property name="placeholderText"><string>Product Name *</string></property></widget></item>
+           <item row="0" column="2">
+            <widget class="QComboBox" name="cmbInvCategory">
+             <item><property name="text"><string>Saree</string></property></item>
+             <item><property name="text"><string>Suit</string></property></item>
+             <item><property name="text"><string>Shirt</string></property></item>
+             <item><property name="text"><string>Jeans</string></property></item>
+             <item><property name="text"><string>Kids Wear</string></property></item>
+             <item><property name="text"><string>Fabric</string></property></item>
+            </widget>
+           </item>
+           <item row="0" column="3"><widget class="QLineEdit" name="txtInvBrand"><property name="placeholderText"><string>Brand</string></property></widget></item>
+           <item row="0" column="4"><widget class="QLineEdit" name="txtInvFabric"><property name="placeholderText"><string>Fabric (Silk/Cotton)</string></property></widget></item>
+           <item row="1" column="0">
+            <widget class="QComboBox" name="cmbInvUnit">
+             <item><property name="text"><string>PCS</string></property></item>
+             <item><property name="text"><string>METRE</string></property></item>
+            </widget>
+           </item>
+           <item row="1" column="1">
+            <widget class="QComboBox" name="cmbInvGst">
+             <item><property name="text"><string>5</string></property></item>
+             <item><property name="text"><string>12</string></property></item>
+             <item><property name="text"><string>18</string></property></item>
+            </widget>
+           </item>
+           <item row="1" column="2">
+            <layout class="QHBoxLayout" name="horizontalLayout_barcodeGen">
+             <item><widget class="QLineEdit" name="txtInvBarcode"><property name="placeholderText"><string>Barcode (Auto if blank)</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnGenBarcode"><property name="text"><string>Auto</string></property><property name="toolTip"><string>Generate next barcode number</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="1" column="3"><widget class="QLineEdit" name="txtInvSize"><property name="placeholderText"><string>Size (S/M/L/XL/Free)</string></property></widget></item>
+           <item row="1" column="4"><widget class="QLineEdit" name="txtInvColour"><property name="placeholderText"><string>Colour</string></property></widget></item>
+           <item row="2" column="0"><widget class="QDoubleSpinBox" name="spnInvCost"><property name="prefix"><string>Cost Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+           <item row="2" column="1"><widget class="QDoubleSpinBox" name="spnInvPrice"><property name="prefix"><string>MRP Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+           <item row="2" column="2"><widget class="QDoubleSpinBox" name="spnInvStock"><property name="prefix"><string>Stock: </string></property><property name="decimals"><number>0</number></property><property name="maximum"><double>99999.00</double></property></widget></item>
+           <item row="2" column="3">
+            <layout class="QHBoxLayout" name="horizontalLayout_invActions">
+             <item><widget class="QPushButton" name="btnAddVariant"><property name="text"><string>Add Product / Variant</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnUpdateStock"><property name="text"><string>Update Stock</string></property></widget></item>
+            </layout>
+           </item>
+           <item row="2" column="4">
+            <layout class="QHBoxLayout" name="horizontalLayout_invExport">
+             <item><widget class="QPushButton" name="btnPrintLabel"><property name="text"><string>Generate Barcode PDF</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnExportBarcodes"><property name="text"><string>Export Barcodes (Excel)</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardInvTable">
+          <layout class="QVBoxLayout" name="verticalLayout_invTbl">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_invTblTools">
+             <item><widget class="QCheckBox" name="chkSelectAllVariants"><property name="text"><string>Select All Items for Barcode Export</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_invTbl"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnExportVariants"><property name="text"><string>Export Table (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblVariants">
+             <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Select</string></property></column>
+             <column><property name="text"><string>ID</string></property></column>
+             <column><property name="text"><string>Barcode</string></property></column>
+             <column><property name="text"><string>Product</string></property></column>
+             <column><property name="text"><string>Category</string></property></column>
+             <column><property name="text"><string>Size / Colour</string></property></column>
+             <column><property name="text"><string>Unit</string></property></column>
+             <column><property name="text"><string>Cost Price</string></property></column>
+             <column><property name="text"><string>Selling Price</string></property></column>
+             <column><property name="text"><string>GST %</string></property></column>
+             <column><property name="text"><string>Stock</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 2: PURCHASES -->
+      <widget class="QWidget" name="pagePurchases">
+       <layout class="QVBoxLayout" name="verticalLayout_purchPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Wholesaler Purchases &amp; Input GST</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardPurchForm">
+          <layout class="QVBoxLayout" name="verticalLayout_purchCard">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_purchSeg">
+             <item><widget class="QPushButton" name="btnSegNewPurch"><property name="text"><string>Record New Purchase</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnSegPaySup"><property name="text"><string>Pay Supplier / Settlement</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_purchSeg"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameNewPurchRow">
+             <layout class="QGridLayout" name="gridLayout_purchForm">
+              <property name="spacing"><number>10</number></property>
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item row="0" column="0"><widget class="QComboBox" name="cmbPurchSupplier"/></item>
+              <item row="0" column="1"><widget class="QLineEdit" name="txtPurchInvNo"><property name="placeholderText"><string>Supplier Invoice #</string></property></widget></item>
+              <item row="0" column="2"><widget class="QComboBox" name="cmbPurchVariant"/></item>
+              <item row="1" column="0"><widget class="QDoubleSpinBox" name="spnPurchQty"><property name="prefix"><string>Qty: </string></property><property name="decimals"><number>0</number></property><property name="minimum"><double>1.00</double></property><property name="maximum"><double>99999.00</double></property><property name="value"><double>10.00</double></property></widget></item>
+              <item row="1" column="1"><widget class="QDoubleSpinBox" name="spnPurchCost"><property name="prefix"><string>Cost Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+              <item row="1" column="2"><widget class="QDoubleSpinBox" name="spnPurchPaid"><property name="prefix"><string>Paid Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+              <item row="1" column="3"><widget class="QPushButton" name="btnRecordPurchase"><property name="text"><string>Record Purchase</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="framePaySupRow">
+             <layout class="QHBoxLayout" name="horizontalLayout_paySup">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item><widget class="QComboBox" name="cmbSupPaySupplier"/></item>
+              <item><widget class="QDateEdit" name="dateSupPay"><property name="calendarPopup"><bool>true</bool></property></widget></item>
+              <item>
+               <widget class="QComboBox" name="cmbSupPayMode">
+                <item><property name="text"><string>BANK</string></property></item>
+                <item><property name="text"><string>UPI</string></property></item>
+                <item><property name="text"><string>CASH</string></property></item>
+                <item><property name="text"><string>CHEQUE</string></property></item>
+               </widget>
+              </item>
+              <item><widget class="QDoubleSpinBox" name="spnSupPayAmount"><property name="prefix"><string>Pay Rs. </string></property><property name="maximum"><double>9999999.00</double></property></widget></item>
+              <item><widget class="QLineEdit" name="txtSupPayRef"><property name="placeholderText"><string>Ref / UTR / Bank / Where Paid</string></property></widget></item>
+              <item><widget class="QLineEdit" name="txtSupPayNotes"><property name="placeholderText"><string>Notes</string></property></widget></item>
+              <item><widget class="QPushButton" name="btnRecordSupPay"><property name="text"><string>Record Settlement</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardPurchTable">
+          <layout class="QVBoxLayout" name="verticalLayout_purchTbl">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_purchTblHdr">
+             <item><widget class="QLabel" name="lblPurchTblTitle"><property name="text"><string>Purchase Entries</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_purchTbl"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnExportPurchases"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblPurchases">
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Purchase #</string></property></column>
+             <column><property name="text"><string>Supplier</string></property></column>
+             <column><property name="text"><string>Date</string></property></column>
+             <column><property name="text"><string>Input GST</string></property></column>
+             <column><property name="text"><string>Grand Total</string></property></column>
+             <column><property name="text"><string>Balance Due</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardSupPayHistory">
+          <layout class="QVBoxLayout" name="verticalLayout_supPayHist">
+           <property name="leftMargin"><number>12</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>12</number></property><property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_supPayHdr">
+             <item><widget class="QLabel" name="lblSupPayHistTitle"><property name="text"><string>Wholesaler Payment &amp; Settlement History</string></property></widget></item>
+             <item><widget class="QLineEdit" name="txtSupPaySearch"><property name="placeholderText"><string>🔍 Search voucher #, supplier, mode, ref, date...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnExportSupPay"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblSupplierPayments">
+             <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Voucher #</string></property></column>
+             <column><property name="text"><string>Date</string></property></column>
+             <column><property name="text"><string>Supplier</string></property></column>
+             <column><property name="text"><string>Mode</string></property></column>
+             <column><property name="text"><string>Ref / Where Paid</string></property></column>
+             <column><property name="text"><string>Amount Paid</string></property></column>
+             <column><property name="text"><string>Balance After</string></property></column>
+             <column><property name="text"><string>Notes</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 3: RETURNS & EXCHANGE -->
+      <widget class="QWidget" name="pageReturns">
+       <layout class="QVBoxLayout" name="verticalLayout_retPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Sales Returns &amp; Size/Colour Exchange</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardRetForm">
+          <layout class="QVBoxLayout" name="verticalLayout_retCard">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_retSeg">
+             <item><widget class="QPushButton" name="btnSegRetSingle"><property name="text"><string>Single Item Return / Exchange</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnSegRetMulti"><property name="text"><string>Multiple Items (Return + Exchange)</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_retSeg"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+            </layout>
+           </item>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_retForm">
+             <property name="spacing"><number>10</number></property>
+             <item><widget class="QComboBox" name="cmbRetInvoice"/></item>
+             <item><widget class="QComboBox" name="cmbRetVariant"/></item>
+             <item><widget class="QDoubleSpinBox" name="spnRetQty"><property name="prefix"><string>Qty: </string></property><property name="decimals"><number>0</number></property><property name="minimum"><double>1.00</double></property><property name="value"><double>1.00</double></property></widget></item>
+             <item>
+              <widget class="QComboBox" name="cmbRetType">
+               <item><property name="text"><string>RETURN_CREDIT</string></property></item>
+               <item><property name="text"><string>EXCHANGE</string></property></item>
+              </widget>
+             </item>
+             <item><widget class="QComboBox" name="cmbExchVariant"/></item>
+             <item><widget class="QPushButton" name="btnAddRetLine"><property name="text"><string>+ Add Line</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnProcessReturn"><property name="text"><string>Process Return / Exchange</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameRetMultiBox">
+             <layout class="QVBoxLayout" name="verticalLayout_retMulti">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item>
+               <widget class="QTableWidget" name="tblRetCart">
+                <property name="maximumSize"><size><width>16777215</width><height>150</height></size></property>
+                <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+                <column><property name="text"><string>Returned Item</string></property></column>
+                <column><property name="text"><string>Qty</string></property></column>
+                <column><property name="text"><string>Action</string></property></column>
+                <column><property name="text"><string>Exchange With</string></property></column>
+               </widget>
+              </item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardRetTable">
+          <layout class="QVBoxLayout" name="verticalLayout_retTbl">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_retTblHdr">
+             <item><widget class="QLabel" name="lblRetTblTitle"><property name="text"><string>Returns &amp; Exchanges</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_retTbl"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>20</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnPrintReturnBill"><property name="text"><string>Print Return / Exchange Bill</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnExportReturns"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblReturns">
+             <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>ID</string></property></column>
+             <column><property name="text"><string>Return #</string></property></column>
+             <column><property name="text"><string>Invoice #</string></property></column>
+             <column><property name="text"><string>Customer</string></property></column>
+             <column><property name="text"><string>Type</string></property></column>
+             <column><property name="text"><string>Items / Details</string></property></column>
+             <column><property name="text"><string>Store Credit</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 4: CUSTOMERS & UDHAAR -->
+      <widget class="QWidget" name="pageCustomers">
+       <layout class="QVBoxLayout" name="verticalLayout_custPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Customers &amp; Udhaar Ledger</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardCustForm">
+          <layout class="QVBoxLayout" name="verticalLayout_custCard">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>14</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>14</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_custSeg">
+             <item><widget class="QPushButton" name="btnSegAddCust"><property name="text"><string>Add New Customer</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnSegSettleUdhaar"><property name="text"><string>Settle Udhaar</string></property></widget></item>
+             <item><spacer name="horizontalSpacer_custSeg"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameAddCustRow">
+             <layout class="QHBoxLayout" name="horizontalLayout_addCust">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item><widget class="QLineEdit" name="txtCustName"><property name="placeholderText"><string>Customer Name *</string></property></widget></item>
+              <item><widget class="QLineEdit" name="txtCustPhone"><property name="placeholderText"><string>Mobile Number *</string></property></widget></item>
+              <item><widget class="QLineEdit" name="txtCustGstin"><property name="placeholderText"><string>GSTIN (Optional)</string></property></widget></item>
+              <item><widget class="QPushButton" name="btnAddCustomer"><property name="text"><string>Add Customer</string></property></widget></item>
+              <item><widget class="QPushButton" name="btnUpdateCustomer"><property name="text"><string>Update Customer</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+           <item>
+            <widget class="QFrame" name="frameSettleUdhaarRow">
+             <layout class="QHBoxLayout" name="horizontalLayout_settleUdhaar">
+              <property name="leftMargin"><number>0</number></property><property name="topMargin"><number>0</number></property><property name="rightMargin"><number>0</number></property><property name="bottomMargin"><number>0</number></property>
+              <item><widget class="QLineEdit" name="txtCustSettleSearch"><property name="placeholderText"><string>🔍 Type customer name or mobile (suggestions appear)...</string></property></widget></item>
+              <item><widget class="QDateEdit" name="dateUdhaarPay"><property name="calendarPopup"><bool>true</bool></property></widget></item>
+              <item>
+               <widget class="QComboBox" name="cmbUdhaarMode">
+                <item><property name="text"><string>CASH</string></property></item>
+                <item><property name="text"><string>UPI</string></property></item>
+                <item><property name="text"><string>CARD</string></property></item>
+                <item><property name="text"><string>BANK</string></property></item>
+               </widget>
+              </item>
+              <item><widget class="QDoubleSpinBox" name="spnUdhaarPay"><property name="prefix"><string>Pay Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+              <item><widget class="QLineEdit" name="txtUdhaarNotes"><property name="placeholderText"><string>Notes / Ref (Optional)</string></property></widget></item>
+              <item><widget class="QPushButton" name="btnPayUdhaar"><property name="text"><string>Record Installment</string></property></widget></item>
+             </layout>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardCustTable">
+          <layout class="QVBoxLayout" name="verticalLayout_custTbl">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_custTblHdr">
+             <item><widget class="QLabel" name="lblCustTblSearch"><property name="text"><string>Customer Directory</string></property></widget></item>
+             <item><widget class="QLineEdit" name="txtCustTableSearch"><property name="placeholderText"><string>🔍 Search customers by name or mobile (suggestions appear)...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnExportCustomers"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblCustomers">
+             <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>ID</string></property></column>
+             <column><property name="text"><string>Name</string></property></column>
+             <column><property name="text"><string>Mobile</string></property></column>
+             <column><property name="text"><string>Udhaar Balance</string></property></column>
+             <column><property name="text"><string>Store Credit</string></property></column>
+             <column><property name="text"><string>Action</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardUdhaarHistory">
+          <layout class="QVBoxLayout" name="verticalLayout_udhaarHist">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>10</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <layout class="QHBoxLayout" name="horizontalLayout_udhaarHistHdr">
+             <item><widget class="QLabel" name="lblUdhaarHistTitle"><property name="text"><string>Udhaar Installment &amp; Settlement History</string></property></widget></item>
+             <item><widget class="QLineEdit" name="txtUdhaarHistSearch"><property name="placeholderText"><string>🔍 Search history by receipt #, customer, mode, date...</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnExportUdhaarHist"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+            </layout>
+           </item>
+           <item>
+            <widget class="QTableWidget" name="tblUdhaarHistory">
+             <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+             <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+             <column><property name="text"><string>Receipt #</string></property></column>
+             <column><property name="text"><string>Date</string></property></column>
+             <column><property name="text"><string>Customer</string></property></column>
+             <column><property name="text"><string>Mode</string></property></column>
+             <column><property name="text"><string>Paid Amount</string></property></column>
+             <column><property name="text"><string>Balance After</string></property></column>
+             <column><property name="text"><string>Notes</string></property></column>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 5: REPORTS & GST -->
+      <widget class="QWidget" name="pageReports">
+       <layout class="QVBoxLayout" name="verticalLayout_repPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_repHdr">
+          <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Business Reports &amp; GST Compliance</string></property></widget></item>
+          <item><spacer name="horizontalSpacer_rep"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+          <item><widget class="QPushButton" name="btnRefreshReports"><property name="text"><string>Refresh Reports</string></property></widget></item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_kpis">
+          <property name="spacing"><number>12</number></property>
+          <item>
+           <widget class="QFrame" name="kpiSales">
+            <layout class="QVBoxLayout" name="verticalLayout_k1">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>TODAY'S SALES</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiSalesVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiCash">
+            <layout class="QVBoxLayout" name="verticalLayout_k2">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>CASH IN HAND</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiCashVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiProfit">
+            <layout class="QVBoxLayout" name="verticalLayout_k3">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>GROSS PROFIT</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiProfitVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiGst">
+            <layout class="QVBoxLayout" name="verticalLayout_k4">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>12</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>12</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle"><property name="text"><string>NET GST PAYABLE (3B)</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiGstVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <layout class="QHBoxLayout" name="horizontalLayout_kpis2">
+          <property name="spacing"><number>12</number></property>
+          <item>
+           <widget class="QFrame" name="kpiWeekProfit">
+            <layout class="QVBoxLayout" name="verticalLayout_k5">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>10</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle5"><property name="text"><string>WEEK PROFIT (7D)</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiWeekProfitVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiMonthProfit">
+            <layout class="QVBoxLayout" name="verticalLayout_k6">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>10</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle6"><property name="text"><string>MONTH PROFIT (30D)</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiMonthProfitVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiTotalRev">
+            <layout class="QVBoxLayout" name="verticalLayout_k7">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>10</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle7"><property name="text"><string>TOTAL NET REVENUE</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiTotalRevVal"><property name="text"><string>Rs. 0.00</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+          <item>
+           <widget class="QFrame" name="kpiMargin">
+            <layout class="QVBoxLayout" name="verticalLayout_k8">
+             <property name="leftMargin"><number>14</number></property><property name="topMargin"><number>10</number></property><property name="rightMargin"><number>14</number></property><property name="bottomMargin"><number>10</number></property>
+             <item><widget class="QLabel" name="lblKpiTitle8"><property name="text"><string>PROFIT MARGIN %</string></property></widget></item>
+             <item><widget class="QLabel" name="lblKpiMarginVal"><property name="text"><string>0.0%</string></property></widget></item>
+            </layout>
+           </widget>
+          </item>
+         </layout>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardReportBody">
+          <layout class="QVBoxLayout" name="verticalLayout_repBody">
+           <property name="leftMargin"><number>10</number></property>
+           <property name="topMargin"><number>10</number></property>
+           <property name="rightMargin"><number>10</number></property>
+           <property name="bottomMargin"><number>10</number></property>
+           <item>
+            <widget class="QTabWidget" name="tabReports">
+             <widget class="QWidget" name="tabRepChart">
+              <attribute name="title"><string>Revenue &amp; Profit Chart</string></attribute>
+              <layout class="QVBoxLayout" name="verticalLayout_repChart"/>
+             </widget>
+             <widget class="QWidget" name="tabRepProducts">
+              <attribute name="title"><string>Product Revenue &amp; Profit</string></attribute>
+              <layout class="QVBoxLayout" name="verticalLayout_repProducts">
+               <item>
+                <layout class="QHBoxLayout" name="horizontalLayout_repProdTop">
+                 <item><spacer name="horizontalSpacer_repProd"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                 <item><widget class="QPushButton" name="btnExportRepProducts"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QTableWidget" name="tblRepProductProfit">
+                 <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+                 <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+                 <column><property name="text"><string>Barcode</string></property></column>
+                 <column><property name="text"><string>Product</string></property></column>
+                 <column><property name="text"><string>Category</string></property></column>
+                 <column><property name="text"><string>Cost Price</string></property></column>
+                 <column><property name="text"><string>Selling Price</string></property></column>
+                 <column><property name="text"><string>Qty Sold</string></property></column>
+                 <column><property name="text"><string>Net Revenue</string></property></column>
+                 <column><property name="text"><string>Total Cost</string></property></column>
+                 <column><property name="text"><string>Actual Profit</string></property></column>
+                 <column><property name="text"><string>Margin %</string></property></column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="tabRepPeriods">
+              <attribute name="title"><string>Day / Week / Month</string></attribute>
+              <layout class="QVBoxLayout" name="verticalLayout_repPeriods">
+               <item>
+                <layout class="QHBoxLayout" name="horizontalLayout_repPerTop">
+                 <item><spacer name="horizontalSpacer_repPer"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+                 <item><widget class="QPushButton" name="btnExportRepPeriods"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+                </layout>
+               </item>
+               <item>
+                <widget class="QTableWidget" name="tblRepPeriodProfit">
+                 <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+                 <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+                 <column><property name="text"><string>Period</string></property></column>
+                 <column><property name="text"><string>Bills</string></property></column>
+                 <column><property name="text"><string>Net Revenue</string></property></column>
+                 <column><property name="text"><string>Total Cost</string></property></column>
+                 <column><property name="text"><string>Actual Profit</string></property></column>
+                 <column><property name="text"><string>Margin %</string></property></column>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+             <widget class="QWidget" name="tabRepRaw">
+              <attribute name="title"><string>GST &amp; Summary</string></attribute>
+              <layout class="QVBoxLayout" name="verticalLayout_repRaw">
+               <item>
+                <widget class="QPlainTextEdit" name="txtReportsOutput">
+                 <property name="readOnly"><bool>true</bool></property>
+                </widget>
+               </item>
+              </layout>
+             </widget>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 6: CHANGE TRACKING -->
+      <widget class="QWidget" name="pageChangeTracking">
+       <layout class="QVBoxLayout" name="verticalLayout_changePage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Document Change Tracking &amp; Audit Log</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardChangeFilter">
+          <layout class="QHBoxLayout" name="horizontalLayout_changeToolbar">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>14</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>14</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <widget class="QComboBox" name="cmbChangeEntity">
+             <item><property name="text"><string>ALL</string></property></item>
+             <item><property name="text"><string>invoice</string></property></item>
+             <item><property name="text"><string>customer</string></property></item>
+             <item><property name="text"><string>product</string></property></item>
+             <item><property name="text"><string>variant</string></property></item>
+             <item><property name="text"><string>purchase</string></property></item>
+             <item><property name="text"><string>sales_return</string></property></item>
+            </widget>
+           </item>
+           <item><widget class="QLineEdit" name="txtChangeDocSearch"><property name="placeholderText"><string>Filter by Document Ref (e.g. INV-2026-0001)...</string></property></widget></item>
+           <item><widget class="QPushButton" name="btnRefreshChanges"><property name="text"><string>Refresh Log</string></property></widget></item>
+           <item><widget class="QPushButton" name="btnExportChanges"><property name="text"><string>Export (CSV/Excel)</string></property></widget></item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardChangeTable">
+          <layout class="QVBoxLayout" name="verticalLayout_chgTbl">
+           <property name="leftMargin"><number>12</number></property>
+           <property name="topMargin"><number>12</number></property>
+           <property name="rightMargin"><number>12</number></property>
+           <property name="bottomMargin"><number>12</number></property>
+           <item>
+            <widget class="QSplitter" name="splitterChangeTracking">
+             <property name="orientation"><enum>Qt::Vertical</enum></property>
+             <widget class="QTableWidget" name="tblChangeLogs">
+              <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+              <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+              <column><property name="text"><string>ID</string></property></column>
+              <column><property name="text"><string>Timestamp</string></property></column>
+              <column><property name="text"><string>Entity</string></property></column>
+              <column><property name="text"><string>Document Ref</string></property></column>
+              <column><property name="text"><string>Ver</string></property></column>
+              <column><property name="text"><string>Action</string></property></column>
+              <column><property name="text"><string>Actor</string></property></column>
+              <column><property name="text"><string>Summary</string></property></column>
+             </widget>
+             <widget class="QPlainTextEdit" name="txtChangeDiffDetail">
+              <property name="readOnly"><bool>true</bool></property>
+             </widget>
+            </widget>
+           </item>
+          </layout>
+         </widget>
+        </item>
+       </layout>
+      </widget>
+
+      <!-- PAGE 8: STORE SETTINGS -->
+      <widget class="QWidget" name="pageSettings">
+       <layout class="QVBoxLayout" name="verticalLayout_settingsPage">
+        <property name="spacing"><number>14</number></property>
+        <property name="leftMargin"><number>20</number></property>
+        <property name="topMargin"><number>18</number></property>
+        <property name="rightMargin"><number>20</number></property>
+        <property name="bottomMargin"><number>18</number></property>
+        <item><widget class="QLabel" name="lblPageTitle"><property name="text"><string>Store Profile &amp; Invoice Settings</string></property></widget></item>
+        <item>
+         <widget class="QFrame" name="cardSettingsProfile">
+          <layout class="QVBoxLayout" name="verticalLayout_setProf">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecStoreTitle"><property name="text"><string>Store Profile</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecStoreSub"><property name="text"><string>Business name, contact details, GSTIN, and address shown on customer invoices.</string></property></widget></item>
+           <item>
+            <layout class="QGridLayout" name="gridLayout_storeProfile">
+             <property name="spacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="lblSetName"><property name="text"><string>Store Name *</string></property></widget></item>
+             <item row="0" column="1"><widget class="QLineEdit" name="txtSetStoreName"><property name="placeholderText"><string>e.g. Royal Silks &amp; Textiles</string></property></widget></item>
+             <item row="0" column="2"><widget class="QLabel" name="lblSetTagline"><property name="text"><string>Tagline / Subtitle</string></property></widget></item>
+             <item row="0" column="3"><widget class="QLineEdit" name="txtSetTagline"><property name="placeholderText"><string>e.g. Sarees, Suits &amp; Fabrics</string></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="lblSetPhone"><property name="text"><string>Phone / WhatsApp</string></property></widget></item>
+             <item row="1" column="1"><widget class="QLineEdit" name="txtSetPhone"><property name="placeholderText"><string>+91-9876543210</string></property></widget></item>
+             <item row="1" column="2"><widget class="QLabel" name="lblSetEmail"><property name="text"><string>Email</string></property></widget></item>
+             <item row="1" column="3"><widget class="QLineEdit" name="txtSetEmail"><property name="placeholderText"><string>store@example.com</string></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="lblSetGstin"><property name="text"><string>Store GSTIN</string></property></widget></item>
+             <item row="2" column="1"><widget class="QLineEdit" name="txtSetGstin"><property name="placeholderText"><string>24AAACB1234F1Z5</string></property></widget></item>
+             <item row="2" column="2"><widget class="QLabel" name="lblSetAddress"><property name="text"><string>Store Address</string></property></widget></item>
+             <item row="2" column="3"><widget class="QLineEdit" name="txtSetAddress"><property name="placeholderText"><string>Shop 12, Main Textile Market, Jaipur</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <widget class="QFrame" name="cardSettingsPrint">
+          <layout class="QVBoxLayout" name="verticalLayout_setPrint">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecPrintTitle"><property name="text"><string>Invoice &amp; Printer Settings</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecPrintSub"><property name="text"><string>Configure Thermal (58mm/80mm) or Normal Printer (A4/A3/A5), invoice layout, copies, and footer terms.</string></property></widget></item>
+           <item>
+            <layout class="QGridLayout" name="gridLayout_printSettings">
+             <property name="spacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="lblSetPrinterType"><property name="text"><string>Printer Type</string></property></widget></item>
+             <item row="0" column="1">
+              <widget class="QComboBox" name="cmbSetPrinterType">
+               <item><property name="text"><string>Thermal Printer</string></property></item>
+               <item><property name="text"><string>Normal Printer (A4 / A3 / A5)</string></property></item>
+              </widget>
+             </item>
+             <item row="0" column="2"><widget class="QLabel" name="lblSetThermal"><property name="text"><string>Paper Size</string></property></widget></item>
+             <item row="0" column="3">
+              <widget class="QComboBox" name="cmbSetThermalWidth">
+               <item><property name="text"><string>Thermal 2-inch (58mm)</string></property></item>
+               <item><property name="text"><string>Thermal 3-inch (80mm)</string></property></item>
+               <item><property name="text"><string>A6 Quarter-Page</string></property></item>
+               <item><property name="text"><string>A5 Half-Page</string></property></item>
+               <item><property name="text"><string>A4 Standard</string></property></item>
+               <item><property name="text"><string>A3 Large</string></property></item>
+              </widget>
+             </item>
+             <item row="1" column="0"><widget class="QLabel" name="lblSetLayout"><property name="text"><string>Invoice Layout</string></property></widget></item>
+             <item row="1" column="1">
+              <widget class="QComboBox" name="cmbSetInvoiceLayout">
+               <item><property name="text"><string>Compact POS</string></property></item>
+               <item><property name="text"><string>Detailed GST Tax Invoice</string></property></item>
+               <item><property name="text"><string>Modern Retail</string></property></item>
+              </widget>
+             </item>
+             <item row="1" column="2"><widget class="QLabel" name="lblSetCopies"><property name="text"><string>Print Copies</string></property></widget></item>
+             <item row="1" column="3">
+              <widget class="QSpinBox" name="spnSetPrintCopies">
+               <property name="minimum"><number>1</number></property>
+               <property name="maximum"><number>5</number></property>
+               <property name="value"><number>1</number></property>
+              </widget>
+             </item>
+             <item row="2" column="0"><widget class="QLabel" name="lblSetFooter"><property name="text"><string>Invoice Footer / Terms</string></property></widget></item>
+             <item row="2" column="1" colspan="3"><widget class="QLineEdit" name="txtSetFooter"><property name="placeholderText"><string>Exchange within 7 days with original tag &amp; bill.</string></property></widget></item>
+             <item row="3" column="0" colspan="2">
+              <widget class="QCheckBox" name="chkSetShowUdhaarHistory">
+               <property name="text"><string>Print Customer Credit / Udhaar History by Default</string></property>
+               <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="3" column="2"><widget class="QLabel" name="lblSetUdhaarLimit"><property name="text"><string>Default History Records (Last N)</string></property></widget></item>
+             <item row="3" column="3">
+              <widget class="QSpinBox" name="spnSetUdhaarHistoryLimit">
+               <property name="minimum"><number>1</number></property>
+               <property name="maximum"><number>20</number></property>
+               <property name="value"><number>3</number></property>
+              </widget>
+             </item>
+             <item row="4" column="0" colspan="4">
+              <widget class="QCheckBox" name="chkSetGstEnabled">
+               <property name="text"><string>Enable GST on Bills (Uncheck for small stores without GSTIN)</string></property>
+               <property name="checked"><bool>true</bool></property>
+              </widget>
+             </item>
+             <item row="5" column="0"><widget class="QLabel" name="lblSetDefaultPrinter"><property name="text"><string>Default Printer</string></property></widget></item>
+             <item row="5" column="1" colspan="3"><widget class="QComboBox" name="cmbSetDefaultPrinter"/></item>
+             <item row="6" column="2"><widget class="QPushButton" name="btnPreviewInvoice"><property name="text"><string>Print / Preview Invoice</string></property></widget></item>
+             <item row="6" column="3"><widget class="QPushButton" name="btnSaveSettings"><property name="text"><string>Save Store Settings</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
+         <spacer name="verticalSpacer_settings">
+          <property name="orientation"><enum>Qt::Vertical</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>
+         </spacer>
+        </item>
+       </layout>
+      </widget>
+     </widget>
+    </item>
+   </layout>
+  </widget>
+  <widget class="QStatusBar" name="statusbar"/>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1,0 +1,335 @@
+"""End-to-end tests for Clothing & Textile POS, inventory, returns, reports, and change tracking."""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+
+from app.database import Base
+from app.services.billing_service import (
+    BillingService,
+    PosLineInput,
+    PurchaseLineInput,
+)
+from app.services.change_tracker import sync_context_document
+from app.services.receipt_service import (
+    format_barcode_label,
+    format_thermal_receipt,
+    format_whatsapp_share,
+)
+from app.services.reports_service import ReportsService
+
+
+@pytest.fixture()
+def db_session():
+    engine = create_engine("sqlite:///:memory:", future=True)
+    Base.metadata.create_all(bind=engine)
+    Session = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    session = Session()
+    try:
+        yield session
+        session.commit()
+    finally:
+        session.close()
+
+
+def test_pos_billing_stock_udhaar_and_change_tracking(db_session, tmp_path):
+    svc = BillingService(db_session, actor="cashier1")
+
+    cust = svc.create_customer(name="Asha Verma", phone="9876543210")
+    v_saree = svc.create_product_with_variant(
+        sku="SAR-01",
+        name="Banarasi Saree",
+        category="Saree",
+        brand="Nalli",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        barcode="890001",
+        size="Free",
+        colour="Red",
+        purchase_price=Decimal("2000.00"),
+        selling_price=Decimal("3000.00"),
+        stock_qty=Decimal("5.00"),
+        min_stock_level=Decimal("2.00"),
+    )
+    v_fabric = svc.create_product_with_variant(
+        sku="FAB-01",
+        name="Cotton Suit Cloth",
+        category="Fabric",
+        brand="FabIndia",
+        fabric="Cotton",
+        unit_type="METRE",
+        gst_rate=Decimal("5.00"),
+        barcode="890002",
+        size="44-inch",
+        colour="Blue",
+        purchase_price=Decimal("150.00"),
+        selling_price=Decimal("250.00"),
+        stock_qty=Decimal("20.00"),
+        min_stock_level=Decimal("5.00"),
+    )
+
+    # Bill 1 saree (3000) + 2.5 metres fabric (625) = 3625 + 5% GST (181.25) = 3806.25
+    # Split payment: Cash 2000 + UPI 1000 => Udhaar 806.25
+    inv = svc.create_pos_invoice(
+        customer_id=cust.id,
+        lines=[
+            PosLineInput(variant_id=v_saree.id, quantity=Decimal("1.00")),
+            PosLineInput(variant_id=v_fabric.id, quantity=Decimal("2.50")),
+        ],
+        paid_cash=Decimal("2000.00"),
+        paid_upi=Decimal("1000.00"),
+        issue_date=date.today(),
+    )
+
+    assert inv.status == "PARTIAL"
+    assert inv.grand_total == Decimal("3806.25")
+    assert inv.udhaar_added == Decimal("806.25")
+    assert cust.udhaar_balance == Decimal("806.25")
+    assert v_saree.stock_qty == Decimal("4.00")
+    assert v_fabric.stock_qty == Decimal("17.50")
+
+    # Store Settings reflected on Thermal Receipt & WhatsApp Share
+    store = svc.update_store_settings(
+        store_name="Royal Silks Jaipur",
+        phone="9811100099",
+        gstin="08AAACR9999K1Z1",
+        address="Johari Bazar, Jaipur",
+        invoice_footer="No cash refund, exchange within 7 days.",
+        paper_size="A4 Standard",
+        invoice_layout="Detailed GST Tax Invoice",
+        show_gstin=True,
+        show_item_discount=True,
+        print_copies=2,
+    )
+    receipt = format_thermal_receipt(inv, store=store)
+    assert "ROYAL SILKS JAIPUR" in receipt
+    assert "08AAACR9999K1Z1" in receipt
+    assert "GST 5%" in receipt
+    assert "No cash refund" in receipt
+    assert "890001" in format_barcode_label(v_saree, store=store)
+    msg, url = format_whatsapp_share(inv, store=store)
+    assert "Royal Silks Jaipur" in msg
+    assert "08AAACR9999K1Z1" in msg
+    assert inv.invoice_number in msg
+    assert "https://wa.me/919876543210" in url
+
+    # Settle Udhaar in multiple installments across different dates
+    from datetime import timedelta
+
+    svc.record_udhaar_payment(
+        cust.id,
+        Decimal("300.00"),
+        payment_date=date.today() - timedelta(days=1),
+        payment_mode="CASH",
+        notes="1st installment",
+    )
+    svc.record_udhaar_payment(
+        cust.id,
+        Decimal("200.00"),
+        payment_date=date.today(),
+        payment_mode="UPI",
+        notes="2nd installment",
+    )
+    assert cust.udhaar_balance == Decimal("306.25")
+    installments = svc.list_udhaar_payments(cust.id)
+    assert len(installments) == 2
+    assert installments[0].payment_mode == "UPI"
+    assert installments[0].balance_after == Decimal("306.25")
+
+    # Verify Pending Udhaar + last 3 transactions (Purchases & Payments) appear on printed invoice
+    from app.services.receipt_service import format_html_invoice
+
+    ledger = svc.get_customer_recent_ledger(cust.id, limit=3)
+    inv_html = format_html_invoice(inv, store=store, ledger_entries=ledger)
+    assert "Total Pending Udhaar: Rs. 306.25" in inv_html
+    assert "Bill Total" in inv_html
+    assert installments[0].receipt_number in inv_html
+    assert inv.invoice_number in inv_html
+
+    # Edit POS invoice: change fabric qty from 2.50 to 3.50 & pay remaining cash
+    updated_inv = svc.update_pos_invoice(
+        inv.id,
+        customer_id=cust.id,
+        lines=[
+            PosLineInput(variant_id=v_saree.id, quantity=Decimal("1.00")),
+            PosLineInput(variant_id=v_fabric.id, quantity=Decimal("3.50")),
+        ],
+        paid_cash=Decimal("2500.00"),
+        paid_upi=Decimal("1000.00"),
+    )
+    assert updated_inv.version == 2
+    assert v_fabric.stock_qty == Decimal("16.50")
+
+    # Purchase entry adds stock & tracks Input GST
+    sup = svc.create_supplier(name="Surat Wholesale")
+    purch = svc.create_purchase(
+        supplier_id=sup.id,
+        lines=[
+            PurchaseLineInput(
+                variant_id=v_saree.id,
+                quantity=Decimal("3.00"),
+                unit_cost=Decimal("2100.00"),
+                gst_rate=Decimal("5.00"),
+            )
+        ],
+        amount_paid=Decimal("3000.00"),
+    )
+    assert v_saree.stock_qty == Decimal("7.00")
+    assert purch.input_gst_total == Decimal("315.00")
+    assert sup.balance_owed == Decimal("3615.00")
+
+    # Periodic supplier settlement across dates
+    svc.record_supplier_payment(
+        sup.id,
+        Decimal("1500.00"),
+        payment_date=date.today(),
+        payment_mode="BANK",
+        reference_no="NEFT-998877",
+        notes="Part settlement",
+    )
+    assert sup.balance_owed == Decimal("2115.00")
+    assert purch.balance_due == Decimal("2115.00")
+    sup_pays = svc.list_supplier_payments(sup.id)
+    assert len(sup_pays) == 1
+    assert sup_pays[0].reference_no == "NEFT-998877"
+
+    # Exchange saree for fabric or another variant
+    v_saree_green = svc.create_product_with_variant(
+        sku="SAR-01",
+        name="Banarasi Saree",
+        category="Saree",
+        brand="Nalli",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        barcode="890003",
+        size="Free",
+        colour="Green",
+        purchase_price=Decimal("2000.00"),
+        selling_price=Decimal("3000.00"),
+        stock_qty=Decimal("4.00"),
+    )
+    ret = svc.create_sales_return(
+        invoice_id=inv.id,
+        returned_variant_id=v_saree.id,
+        quantity=Decimal("1.00"),
+        return_type="EXCHANGE",
+        exchange_variant_id=v_saree_green.id,
+    )
+    assert ret.return_type == "EXCHANGE"
+    assert v_saree.stock_qty == Decimal("8.00")
+    assert v_saree_green.stock_qty == Decimal("3.00")
+
+    # Simultaneous multi-item Return + Exchange (MIXED) + Return Bill HTML
+    from app.services.billing_service import ReturnLineInput
+    from app.services.receipt_service import format_return_bill_html
+
+    mixed_ret = svc.create_multi_sales_return(
+        invoice_id=inv.id,
+        lines=[
+            ReturnLineInput(
+                returned_variant_id=v_fabric.id,
+                quantity=Decimal("1.00"),
+                action_type="RETURN_CREDIT",
+            ),
+            ReturnLineInput(
+                returned_variant_id=v_saree.id,
+                quantity=Decimal("1.00"),
+                action_type="EXCHANGE",
+                exchange_variant_id=v_saree_green.id,
+            ),
+        ],
+    )
+    assert mixed_ret.return_type == "MIXED"
+    assert len(mixed_ret.items) == 2
+    ret_html = format_return_bill_html(mixed_ret, store=store)
+    assert "RETURN &amp; EXCHANGE BILL" in ret_html
+    assert mixed_ret.return_number in ret_html
+
+    # Unified ledger includes Purchases, Returns/Exchanges, and Udhaar Payments with configurable limit
+    ledger4 = svc.get_customer_recent_ledger(cust.id, limit=4)
+    assert len(ledger4) == 4
+    refs4 = " | ".join(e["ref"] for e in ledger4)
+    assert mixed_ret.return_number in refs4
+    assert ret.return_number in refs4
+    assert inv.invoice_number in refs4
+    assert installments[0].receipt_number in refs4
+    ledger2 = svc.get_customer_recent_ledger(cust.id, limit=2)
+    assert len(ledger2) == 2
+
+    html_4 = format_html_invoice(
+        inv, store=store, ledger_entries=ledger4, show_udhaar_history=True
+    )
+    assert "Last 4 transactions: Purchases, Returns &amp; Payments" in html_4
+    assert mixed_ret.return_number in html_4
+    html_hidden = format_html_invoice(
+        inv, store=store, ledger_entries=ledger4, show_udhaar_history=False
+    )
+    assert "Total Pending Udhaar" not in html_hidden
+
+    updated_store = svc.update_store_settings(
+        store_name=store.store_name,
+        show_udhaar_history=False,
+        udhaar_history_limit=5,
+    )
+    assert updated_store.show_udhaar_history is False
+    assert updated_store.udhaar_history_limit == 5
+
+    # Reports
+    rep = ReportsService(db_session)
+    daily = rep.daily_sales_summary()
+    assert daily["cash_in_hand"] == Decimal("2500.00")
+    gst = rep.gst_reports()
+    assert gst["gstr3b"]["output_gst"] == Decimal("193.75")
+    assert gst["gstr3b"]["input_gst_credit"] == Decimal("315.00")
+    profit = rep.profit_report()
+    assert profit["gross_profit"] == Decimal("1350.00")
+
+    # Change tracking & CONTEXT.md sync
+    logs = svc.list_change_logs()
+    assert len(logs) >= 6
+    ctx_file = tmp_path / "CONTEXT.md"
+    sync_context_document(db_session, context_path=ctx_file)
+    assert inv.invoice_number in ctx_file.read_text(encoding="utf-8")
+
+    # Code-39 barcode encoding
+    from app.services.barcode_pdf_service import encode_code39_modules
+
+    modules = encode_code39_modules("890001")
+    assert len(modules) > 20
+
+    # Non-GST small store mode: disabling GST forces 0% GST on bills & omits GSTIN/GST labels
+    non_gst_store = svc.update_store_settings(
+        store_name="Small Textile Shop",
+        gst_enabled=False,
+    )
+    assert non_gst_store.gst_enabled is False
+    non_gst_inv = svc.create_pos_invoice(
+        customer_id=cust.id,
+        lines=[PosLineInput(variant_id=v_saree.id, quantity=Decimal("1.00"))],
+        paid_cash=Decimal("3000.00"),
+    )
+    assert non_gst_inv.gst_total == Decimal("0.00")
+    assert non_gst_inv.grand_total == Decimal("3000.00")
+    non_gst_thermal = format_thermal_receipt(non_gst_inv, store=non_gst_store)
+    assert "RETAIL INVOICE" in non_gst_thermal
+    assert "GST TAX INVOICE" not in non_gst_thermal
+    assert "GST Total" not in non_gst_thermal
+    non_gst_html = format_html_invoice(non_gst_inv, store=non_gst_store)
+    assert "GST Total:" not in non_gst_html
+
+    # Period (Day/Week/Month), Trend, and Per-Product Revenue & Profit Analytics
+    period_rows = rep.profit_by_period()
+    assert len(period_rows) == 4
+    assert any(r["period"] == "Today (1 Day)" and r["bill_count"] >= 1 for r in period_rows)
+    trend_rows = rep.profit_trend_by_day(14)
+    assert len(trend_rows) == 14
+    prod_rows = rep.product_revenue_profit_report()
+    assert len(prod_rows) >= 2
+    assert all("cost_price" in r and "actual_profit" in r for r in prod_rows)

@@ -1,0 +1,1672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Billing Point - Web POS</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #F1F5F9; --card: #FFFFFF; --sidebar: #0F172A; --primary: #2563EB;
+      --success: #10B981; --danger: #EF4444; --text: #0F172A; --muted: #64748B; --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; font-family: "Segoe UI", system-ui, sans-serif; }
+    html, body { max-width: 100vw; overflow-x: hidden; }
+    body { margin: 0; background: var(--bg); color: var(--text); display: flex; min-height: 100vh; }
+    .sidebar {
+      width: 240px; background: var(--sidebar); color: #CBD5E1; padding: 18px 12px;
+      display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; transition: transform .2s;
+    }
+    .brand { color: #fff; font-size: 1.2rem; font-weight: 700; padding: 4px 10px; }
+    .brand-sub { color: #94A3B8; font-size: 0.8rem; padding: 0 10px 10px; }
+    .nav-btn {
+      background: transparent; border: none; color: #CBD5E1; text-align: left;
+      padding: 10px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.95rem;
+    }
+    .nav-btn:hover { background: #1E293B; color: #fff; }
+    .nav-btn.active { background: var(--primary); color: #fff; }
+    .main { flex: 1; padding: 20px; overflow-x: hidden; max-width: 100%; }
+    .topbar { display: none; justify-content: space-between; align-items: center; background: var(--sidebar); color: #fff; padding: 12px 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
+    .kpis .kpi { background: var(--card); border: 1px solid var(--border); border-left: 4px solid var(--primary); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; }
+    .kpis .kpi small { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .kpis .kpi b { font-size: 1.25rem; }
+    .grid-2 { display: grid; grid-template-columns: 1.7fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grid-half { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+    .grid-2 > *, .grid-half > *, .grid-4 > *, .kpis > * { min-width: 0; max-width: 100%; }
+    .pos-pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; max-width: 100%; overflow-x: auto; min-width: 0; }
+    .kpi { border-left: 4px solid var(--primary); }
+    .kpi.cash { border-left-color: var(--success); }
+    .kpi.udhaar { border-left-color: #8B5CF6; }
+    .kpi.low { border-left-color: #F59E0B; }
+    .kpi-title { font-size: 0.78rem; color: var(--muted); font-weight: 700; }
+    .kpi-val { font-size: 1.4rem; font-weight: 700; margin-top: 4px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select {
+      padding: 8px 10px; border: 1px solid #CBD5E1; border-radius: 8px; background: #F8FAFC;
+      color: var(--text); font-size: 0.92rem; min-height: 38px; max-width: 100%;
+    }
+    input:focus, select:focus { outline: 2px solid var(--primary); background: #fff; }
+    .btn {
+      padding: 8px 14px; border: 1px solid #CBD5E1; border-radius: 8px; cursor: pointer;
+      font-weight: 600; background: #F1F5F9; color: var(--text); min-height: 38px;
+    }
+    .btn-primary { background: var(--primary); color: #fff; border: none; }
+    .btn-success { background: var(--success); color: #fff; border: none; width: 100%; padding: 12px; font-size: 1rem; }
+    .btn-wa { background: #22C55E; color: #fff; border: none; }
+    .btn-danger { background: #FEF2F2; color: #DC2626; border: 1px solid #FECACA; }
+    .btn-sm { padding: 4px 10px; min-height: 28px; font-size: 0.8rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid #F1F5F9; }
+    th { background: #F8FAFC; color: #475569; font-size: 0.82rem; font-weight: 700; cursor: pointer; user-select: none; }
+    th:hover { background: #EFF6FF; color: #2563EB; }
+    .total-box { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 12px; font-size: 1.2rem; font-weight: 700; margin: 10px 0; }
+    .suggestions { position: relative; flex: 1; min-width: 220px; }
+    .sug-list {
+      position: absolute; top: 42px; left: 0; right: 0; background: #fff; border: 1px solid #CBD5E1;
+      border-radius: 8px; max-height: 220px; overflow-y: auto; z-index: 50; box-shadow: 0 8px 20px rgba(0,0,0,.08);
+    }
+    .sug-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #F1F5F9; font-size: 0.88rem; }
+    .sug-item:hover { background: #EFF6FF; }
+    #scannerModal {
+      display: none; position: fixed; inset: 0; background: rgba(15,23,42,.75); z-index: 100;
+      align-items: center; justify-content: center; padding: 16px;
+    }
+    #scannerBox { background: #fff; border-radius: 12px; padding: 16px; width: 100%; max-width: 420px; }
+    .page { display: none; }
+    .page.active { display: block; }
+    @media (max-width: 900px) {
+      body { flex-direction: column; }
+      .topbar { display: flex; position: sticky; top: 0; z-index: 90; }
+      .sidebar { display: none; width: 100%; }
+      .sidebar.open { display: flex; }
+      .grid-4, .kpis { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .grid-2, .grid-half { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .main { padding: 10px; }
+      .card { padding: 12px; border-radius: 10px; margin-bottom: 10px; }
+      h2 { font-size: 1.15rem; }
+      .kpi-val, .kpis .kpi b { font-size: 1.05rem; word-break: break-word; }
+      .suggestions { min-width: 0; width: 100%; flex: 1 1 100%; }
+      .row > input, .row > select { flex: 1 1 130px; min-width: 0 !important; width: auto !important; max-width: 100%; }
+      .row > .btn { white-space: nowrap; }
+      .pos-pay-grid { grid-template-columns: 1fr; }
+      #page-pos .row .btn { flex: 1 1 45%; }
+      #exportModal > div, #invoicePreviewModal > div, #tableMaxModal > div, #scannerBox {
+        padding: 12px !important; max-height: 92vh; overflow-y: auto; width: 96vw !important;
+      }
+      th, td { padding: 7px 6px; font-size: 0.82rem; }
+      #tblCart input { width: 54px !important; padding: 3px 4px !important; font-size: 0.82rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <strong id="mobBrand">Billing Point</strong>
+    <div class="row">
+      <select id="mobLang" onchange="setLanguage(this.value)" style="min-height:32px; padding:4px 8px;">
+        <option value="en">English</option>
+        <option value="mr">मराठी</option>
+      </select>
+      <button class="btn" aria-label="Menu" title="Menu" style="padding:4px 10px; font-size:1.15rem; line-height:1;" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="brand" id="sideBrand">Billing Point</div>
+    <div class="brand-sub" id="sideSub">Clothing & Textile Web POS</div>
+    <select id="sideLang" onchange="setLanguage(this.value)" style="margin:4px 6px 8px; background:#1E293B; color:#fff; border-color:#334155;">
+      <option value="en">🌐 English</option>
+      <option value="mr">🌐 मराठी (Marathi)</option>
+    </select>
+    <button class="nav-btn active" data-i18n="nav_dashboard" onclick="showPage('dashboard', this)">Dashboard</button>
+    <button class="nav-btn" data-i18n="nav_pos" onclick="showPage('pos', this)">Fast Billing (POS)</button>
+    <button class="nav-btn" data-i18n="nav_inventory" onclick="showPage('inventory', this)">Products & Stock</button>
+    <button class="nav-btn" data-i18n="nav_purchases" onclick="showPage('purchases', this)">Purchases</button>
+    <button class="nav-btn" data-i18n="nav_returns" onclick="showPage('returns', this)">Returns & Exchange</button>
+    <button class="nav-btn" data-i18n="nav_customers" onclick="showPage('customers', this)">Customers & Udhaar</button>
+    <button class="nav-btn" data-i18n="nav_reports" onclick="showPage('reports', this)">Reports & GST</button>
+    <button class="nav-btn" data-i18n="nav_changes" onclick="showPage('changes', this)">Change Tracking</button>
+    <button class="nav-btn" data-i18n="nav_settings" onclick="showPage('settings', this)">Store Settings</button>
+  </aside>
+
+  <main class="main">
+    <!-- DASHBOARD -->
+    <section id="page-dashboard" class="page active">
+      <div class="row" style="justify-content:space-between; margin-bottom:14px;">
+        <h2 style="margin:0;">Store Dashboard</h2>
+        <div class="row">
+          <button class="btn btn-primary" onclick="showPage('pos')">+ New POS Bill</button>
+          <button class="btn" onclick="openScanner()">📷 Scan Barcode</button>
+        </div>
+      </div>
+      <div class="grid-4">
+        <div class="card kpi"><div class="kpi-title" data-i18n="kpi_sales">TODAY'S SALES</div><div class="kpi-val" id="kpiSales">Rs. 0.00</div></div>
+        <div class="card kpi cash"><div class="kpi-title" data-i18n="kpi_cash">CASH IN HAND</div><div class="kpi-val" id="kpiCash">Rs. 0.00</div></div>
+        <div class="card kpi udhaar"><div class="kpi-title" data-i18n="kpi_udhaar">TOTAL UDHAAR</div><div class="kpi-val" id="kpiUdhaar">Rs. 0.00</div></div>
+        <div class="card kpi low"><div class="kpi-title" data-i18n="kpi_low_stock">LOW STOCK</div><div class="kpi-val" id="kpiLow">0 Items</div></div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+            <strong>Sales Analytics</strong>
+            <div class="row">
+              <select id="chartFilter" onchange="renderChart()">
+                <option value="daily_7d">Daily Sales (7 Days)</option>
+                <option value="daily_30d">Daily Sales (30 Days)</option>
+                <option value="daily_profit_14d">Daily Profit (14 Days)</option>
+                <option value="top_products">Top Selling Products</option>
+                <option value="by_category">Category Sales</option>
+                <option value="by_brand">Brand Sales</option>
+                <option value="payment_modes">Payment Modes</option>
+              </select>
+              <button class="btn" onclick="exportChartCsv()">Export CSV</button>
+            </div>
+          </div>
+          <canvas id="salesChart" height="140"></canvas>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Low Stock Variants</strong><button class="btn btn-sm" onclick="openExportModal('tblDashLow', 'Low Stock', 1)">Export</button></div>
+          <table><thead><tr><th>Barcode</th><th>Product</th><th>Stock</th></tr></thead><tbody id="tblDashLow"></tbody></table>
+        </div>
+      </div>
+      <div class="grid-half">
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Recent Invoices</strong><button class="btn btn-sm" onclick="openExportModal('tblDashInv', 'Recent Invoices')">Export</button></div>
+          <table><thead><tr><th>Invoice #</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead><tbody id="tblDashInv"></tbody></table>
+        </div>
+        <div class="card">
+          <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Recent Change Tracking</strong><button class="btn btn-sm" onclick="openExportModal('tblDashChg', 'Recent Changes')">Export</button></div>
+          <table><thead><tr><th>Time</th><th>Ref</th><th>Action</th><th>Summary</th></tr></thead><tbody id="tblDashChg"></tbody></table>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAST BILLING (POS) -->
+    <section id="page-pos" class="page">
+      <h2 style="margin-top:0;">Fast Billing (POS)</h2>
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <div class="row">
+              <div class="suggestions">
+                <input id="posSearch" style="width:100%;" placeholder="Scan barcode or type item name / SKU..." oninput="filterSuggestions()" />
+                <div id="sugList" class="sug-list" style="display:none;"></div>
+              </div>
+              <input id="posQty" type="number" min="1" step="1" value="1" style="width:80px;" title="Qty" />
+              <button class="btn btn-primary" onclick="openScanner()">📷 Scan</button>
+            </div>
+          </div>
+          <div class="card" style="overflow-x:auto;">
+            <table>
+              <thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Disc</th><th>GST%</th><th>Total</th><th></th></tr></thead>
+              <tbody id="tblCart"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card">
+          <strong>Customer & Checkout</strong>
+          <div class="row" style="margin:10px 0;">
+            <button id="segNewBill" class="btn btn-primary" style="flex:1;" onclick="setPosSegment('new')">New Bill</button>
+            <button id="segEditBill" class="btn" style="flex:1;" onclick="setPosSegment('edit')">Edit Historical Bill</button>
+          </div>
+          <div id="editBillBox" class="row" style="margin-bottom:10px; display:none;">
+            <select id="posEditInv" style="flex:1;"></select>
+            <button class="btn" onclick="loadInvoiceForEdit()">Load Bill</button>
+          </div>
+          <input id="posCustSearch" placeholder="Search customer name or mobile..." oninput="filterPosCustomers()" style="width:100%; margin-bottom:6px;" />
+          <select id="posCustomer" style="width:100%; margin-bottom:10px;"></select>
+          <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Bill Discount (Rs.)</label>
+          <input id="posBillDisc" type="number" min="0" value="0" placeholder="Bill Discount Rs." style="width:100%; margin-bottom:10px;" oninput="renderCart()" />
+          <div class="total-box" id="posGrandTotal">Grand Total: Rs. 0.00</div>
+          <div class="pos-pay-grid">
+            <div>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Cash (Rs.)</label>
+              <input id="payCash" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">UPI (Rs.)</label>
+              <input id="payUpi" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
+            </div>
+            <div>
+              <label style="font-size:0.78rem; font-weight:700; color:#475569; display:block; margin-bottom:3px;">Card (Rs.)</label>
+              <input id="payCard" type="number" min="0" value="0" oninput="renderCart()" style="width:100%;" />
+            </div>
+          </div>
+          <div id="posUdhaarDue" style="font-size:0.88rem; font-weight:600; color:#64748B; margin-bottom:10px;">Udhaar / Balance Due: Rs. 0.00</div>
+          <div id="posCostWarning" style="display:none; margin-bottom:10px; padding:8px 10px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:0.82rem; font-weight:600;"></div>
+          <div style="margin-bottom:10px;">
+            <button type="button" class="btn btn-sm" title="Configure whether to print customer credit/udhaar history and how many recent transactions to show on this bill" style="width:100%; text-align:left;" onclick="const el=document.getElementById('posAdvancedPrintBox'); el.style.display=el.style.display==='none'?'block':'none';">⚙ Advanced Print Options (Customer Ledger)</button>
+            <div id="posAdvancedPrintBox" style="display:none; margin-top:6px; padding:10px; border:1px solid #E2E8F0; border-radius:8px; background:#F8FAFC;">
+              <label class="row" style="gap:8px; font-size:0.82rem; font-weight:600; color:#334155; margin-bottom:8px;">
+                <input id="posShowUdhaarHistory" type="checkbox" checked />
+                Include Credit / Udhaar History on Bill
+              </label>
+              <div class="row" style="justify-content:space-between;">
+                <label for="posUdhaarHistoryLimit" style="font-size:0.8rem; font-weight:700; color:#475569;">History Records (Last N):</label>
+                <input id="posUdhaarHistoryLimit" type="number" min="1" max="20" value="3" style="width:76px;" />
+              </div>
+            </div>
+          </div>
+          <button id="btnCheckout" class="btn btn-success" onclick="submitInvoice()">Complete Bill & Save</button>
+          <div class="row" style="margin-top:10px;">
+            <button class="btn" style="flex:1;" title="Preview invoice before printing" onclick="previewLastInvoice()">Preview</button>
+            <button class="btn btn-primary" style="flex:1;" title="Print directly to the Desktop computer's configured default printer" onclick="printToDesktopPrinter()">Print</button>
+            <button class="btn btn-wa" style="flex:1;" onclick="shareLastWhatsApp()">WhatsApp</button>
+            <button class="btn btn-danger" onclick="clearCart()">Clear</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PRODUCTS & STOCK -->
+    <section id="page-inventory" class="page">
+      <h2 style="margin-top:0;">Products & Stock</h2>
+      <div class="card">
+        <div class="row">
+          <input id="invName" placeholder="Product Name *" />
+          <input id="invCategory" value="Saree" placeholder="Category" />
+          <input id="invBarcode" placeholder="Barcode (Auto if blank)" />
+          <input id="invSize" value="Free" placeholder="Size" style="width:90px;" />
+          <input id="invColour" value="Default" placeholder="Colour" style="width:100px;" />
+          <input id="invPrice" type="number" placeholder="MRP Rs." style="width:110px;" />
+          <input id="invStock" type="number" placeholder="Stock" style="width:90px;" />
+          <button class="btn btn-primary" onclick="addVariant()">Add Product</button>
+        </div>
+      </div>
+      <div class="card" style="overflow-x:auto;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Products &amp; Stock</strong><button class="btn btn-sm" onclick="openExportModal('tblVariants', 'Products and Stock', [7])">Export (CSV/Excel)</button></div>
+        <table>
+          <thead><tr><th>Barcode</th><th>Product</th><th>Category</th><th>Size/Col</th><th>Cost Price</th><th>Selling Price</th><th>Stock</th><th>Update</th></tr></thead>
+          <tbody id="tblVariants"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- PURCHASES -->
+    <section id="page-purchases" class="page">
+      <h2 style="margin-top:0;">Purchases & Wholesaler Settlements</h2>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="segPurchNew" class="btn btn-primary" onclick="setPurchSegment('new')">Record New Purchase</button>
+          <button id="segPurchPay" class="btn" onclick="setPurchSegment('pay')">Pay Supplier / Settlement</button>
+        </div>
+        <div id="boxPurchNew" class="row">
+          <select id="purchSupplier"></select>
+          <select id="purchVariant"></select>
+          <input id="purchQty" type="number" value="10" style="width:90px;" />
+          <input id="purchCost" type="number" placeholder="Cost Rs." style="width:110px;" />
+          <input id="purchPaid" type="number" value="0" placeholder="Paid Rs." style="width:110px;" />
+          <button class="btn btn-primary" onclick="recordPurchase()">Record Purchase</button>
+        </div>
+        <div id="boxPurchPay" class="row" style="display:none;">
+          <select id="supPaySupplier"></select>
+          <input id="supPayDate" type="date" style="width:150px;" />
+          <select id="supPayMode" style="width:105px;"><option>BANK</option><option>UPI</option><option>CASH</option><option>CHEQUE</option></select>
+          <input id="supPayAmt" type="number" min="1" placeholder="Pay Rs." style="width:120px;" />
+          <input id="supPayRef" placeholder="Ref / UTR / Where Paid" style="width:170px;" />
+          <input id="supPayNotes" placeholder="Notes" style="width:140px;" />
+          <button class="btn btn-primary" onclick="recordSupplierPayment()">Record Settlement</button>
+        </div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Purchase Entries</strong><button class="btn btn-sm" onclick="openExportModal('tblPurchases', 'Purchases')">Export (CSV/Excel)</button></div><table><thead><tr><th>Purchase #</th><th>Supplier</th><th>Input GST</th><th>Total</th><th>Due</th></tr></thead><tbody id="tblPurchases"></tbody></table></div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <strong>Wholesaler Payment & Settlement History</strong>
+          <div class="row">
+            <input id="supPaySearch" placeholder="🔍 Search voucher #, supplier, mode, ref..." oninput="renderSupplierPayments()" style="min-width:240px; border:1.5px solid #93C5FD; background:#F8FAFC;" />
+            <button class="btn btn-sm" onclick="openExportModal('tblSupPayHist', 'Wholesaler Settlements')">Export (CSV/Excel)</button>
+          </div>
+        </div>
+        <table><thead><tr><th>Voucher #</th><th>Date</th><th>Supplier</th><th>Mode</th><th>Ref / Where Paid</th><th>Paid</th><th>Balance After</th></tr></thead><tbody id="tblSupPayHist"></tbody></table>
+      </div>
+    </section>
+
+    <!-- RETURNS -->
+    <section id="page-returns" class="page">
+      <h2 style="margin-top:0;">Returns & Exchange</h2>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="segRetSingle" class="btn btn-primary" onclick="setRetSegment('single')">Single Item</button>
+          <button id="segRetMulti" class="btn" onclick="setRetSegment('multi')">Multiple Items (Return + Exchange)</button>
+        </div>
+        <div class="row">
+          <select id="retInvoice"></select>
+          <select id="retVariant"></select>
+          <input id="retQty" type="number" value="1" style="width:80px;" />
+          <select id="retType"><option>RETURN_CREDIT</option><option>EXCHANGE</option></select>
+          <select id="retExchVariant"></select>
+          <button id="btnAddRetLine" class="btn" style="display:none;" onclick="addRetLine()">+ Add Line</button>
+          <button class="btn btn-primary" onclick="processReturn()">Process Return / Exchange</button>
+        </div>
+        <div id="boxRetMulti" style="display:none; margin-top:10px;">
+          <table><thead><tr><th>Returned</th><th>Qty</th><th>Action</th><th>Exchange With</th><th></th></tr></thead><tbody id="tblRetCart"></tbody></table>
+        </div>
+      </div>
+      <div class="card"><div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Returns &amp; Exchanges</strong><button class="btn btn-sm" onclick="openExportModal('tblReturns', 'Returns and Exchanges', [5])">Export (CSV/Excel)</button></div><table><thead><tr><th>Return #</th><th>Invoice #</th><th>Customer</th><th>Type</th><th>Credit</th><th>Bill</th></tr></thead><tbody id="tblReturns"></tbody></table></div>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section id="page-customers" class="page">
+      <h2 style="margin-top:0;">Customers & Udhaar</h2>
+      <div class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <button id="segCustAdd" class="btn btn-primary" onclick="setCustSegment('add')">Add New Customer</button>
+          <button id="segCustSettle" class="btn" onclick="setCustSegment('settle')">Settle Udhaar</button>
+        </div>
+        <div id="boxCustAdd" class="row">
+          <input id="custName" placeholder="Customer Name *" />
+          <input id="custPhone" placeholder="Mobile *" />
+          <input id="custGstin" placeholder="GSTIN" />
+          <button id="btnCustSave" class="btn btn-primary" onclick="saveCustomer()">Add Customer</button>
+          <button id="btnCustCancelEdit" class="btn" style="display:none;" onclick="cancelCustEdit()">Cancel</button>
+        </div>
+        <div id="boxCustSettle" class="row" style="display:none;">
+          <div class="suggestions">
+            <input id="custSettleSearch" style="width:100%;" placeholder="Search customer name or mobile..." oninput="filterCustSuggestions()" />
+            <div id="custSugList" class="sug-list" style="display:none;"></div>
+          </div>
+          <input id="custSettleDate" type="date" style="width:150px;" />
+          <select id="custSettleMode" style="width:100px;"><option>CASH</option><option>UPI</option><option>CARD</option><option>BANK</option></select>
+          <input id="custSettleAmt" type="number" min="1" placeholder="Pay Udhaar Rs." style="width:130px;" />
+          <input id="custSettleNotes" placeholder="Notes / Ref" style="width:140px;" />
+          <button class="btn btn-primary" onclick="settleSelectedUdhaar()">Record Installment</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <strong>Customer Directory</strong>
+          <div class="row">
+            <input id="custTableSearch" placeholder="🔍 Search customers by name or mobile..." oninput="renderCustomerTables()" style="min-width:240px; border:1.5px solid #93C5FD; background:#F8FAFC;" />
+            <button class="btn btn-sm" onclick="openExportModal('tblCustomers', 'Customer Directory', [4])">Export (CSV/Excel)</button>
+          </div>
+        </div>
+        <table><thead><tr><th>Name</th><th>Mobile</th><th>Udhaar</th><th>Store Credit</th><th>Settle</th></tr></thead><tbody id="tblCustomers"></tbody></table>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+          <strong>Udhaar Installment History</strong>
+          <div class="row">
+            <input id="udhaarHistSearch" placeholder="🔍 Search receipt #, customer, mode, date..." oninput="renderCustomerTables()" style="min-width:240px; border:1.5px solid #93C5FD; background:#F8FAFC;" />
+            <button class="btn btn-sm" onclick="openExportModal('tblUdhaarHist', 'Udhaar Settlement History')">Export (CSV/Excel)</button>
+          </div>
+        </div>
+        <table><thead><tr><th>Receipt #</th><th>Date</th><th>Customer</th><th>Mode</th><th>Paid</th><th>Balance After</th><th>Notes</th></tr></thead><tbody id="tblUdhaarHist"></tbody></table>
+      </div>
+    </section>
+
+    <!-- REPORTS -->
+    <section id="page-reports" class="page">
+      <h2 style="margin-top:0;">Reports, Revenue &amp; Profit Analytics</h2>
+      <div class="kpis" style="margin-bottom:14px;">
+        <div class="kpi"><small>Today's Actual Profit</small><b id="repTodayProfit">Rs. 0.00</b></div>
+        <div class="kpi"><small>Week Profit (7 Days)</small><b id="repWeekProfit">Rs. 0.00</b></div>
+        <div class="kpi"><small>Month Profit (30 Days)</small><b id="repMonthProfit">Rs. 0.00</b></div>
+        <div class="kpi"><small>Overall Profit Margin</small><b id="repMarginPct">0.0%</b></div>
+      </div>
+      <div class="card" style="margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong>14-Day Net Revenue vs Actual Profit</strong>
+        </div>
+        <canvas id="repProfitChart" height="110"></canvas>
+      </div>
+      <div class="row" style="margin-bottom:10px;">
+        <button id="btnRepTabProd" class="btn btn-primary" onclick="setRepTab('prod')">Product Revenue &amp; Profit</button>
+        <button id="btnRepTabPeriod" class="btn" onclick="setRepTab('period')">Day / Week / Month</button>
+        <button id="btnRepTabRaw" class="btn" onclick="setRepTab('raw')">GST &amp; Raw Summary</button>
+      </div>
+      <div id="repTabProd" class="card" style="overflow-x:auto;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong>Product-Wise Cost, Revenue &amp; Actual Profit</strong>
+          <button class="btn btn-sm" onclick="openExportModal('tblRepProducts', 'Product Revenue and Profit')">Export (CSV/Excel)</button>
+        </div>
+        <table>
+          <thead><tr><th>Barcode</th><th>Product</th><th>Category</th><th>Cost Price</th><th>Selling Price</th><th>Qty Sold</th><th>Net Revenue</th><th>Total Cost</th><th>Actual Profit</th><th>Margin %</th></tr></thead>
+          <tbody id="tblRepProducts"></tbody>
+        </table>
+      </div>
+      <div id="repTabPeriod" class="card" style="display:none; overflow-x:auto;">
+        <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+          <strong>Day / Week / Month Revenue &amp; Profit Summary</strong>
+          <button class="btn btn-sm" onclick="openExportModal('tblRepPeriods', 'Period Revenue and Profit')">Export (CSV/Excel)</button>
+        </div>
+        <table>
+          <thead><tr><th>Period</th><th>Bills</th><th>Net Revenue</th><th>Total Cost</th><th>Actual Profit</th><th>Margin %</th></tr></thead>
+          <tbody id="tblRepPeriods"></tbody>
+        </table>
+      </div>
+      <div id="repTabRaw" class="card" style="display:none;"><pre id="reportsPre" style="white-space:pre-wrap; margin:0;"></pre></div>
+    </section>
+
+    <!-- CHANGE TRACKING -->
+    <section id="page-changes" class="page">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <h2 style="margin:0;">Change Tracking</h2>
+        <button class="btn btn-primary" onclick="openExportModal('tblChanges', 'Change Tracking Log')">Export (CSV/Excel)</button>
+      </div>
+      <div class="card"><table><thead><tr><th>Timestamp</th><th>Entity</th><th>Doc Ref</th><th>Ver</th><th>Action</th><th>Summary</th></tr></thead><tbody id="tblChanges"></tbody></table></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="page-settings" class="page">
+      <h2 style="margin-top:0;">Store Profile & Invoice Settings</h2>
+      <div class="card">
+        <h3 style="margin:0 0 4px;">Store Profile</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;">Business name, contact details, GSTIN, and address shown on customer invoices.</p>
+        <div class="grid-half">
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store Name *</label><input id="setStoreName" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Tagline / Subtitle</label><input id="setTagline" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Phone / WhatsApp</label><input id="setPhone" style="width:100%;" /></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store GSTIN</label><input id="setGstin" style="width:100%;" /></div>
+        </div>
+        <div style="margin-top:8px;"><label style="font-size:0.8rem;font-weight:700;color:#475569;">Store Address</label><input id="setAddress" style="width:100%;" /></div>
+      </div>
+      <div class="card">
+        <h3 style="margin:0 0 4px;">Invoice & Printer Settings</h3>
+        <p style="margin:0 0 12px; color:#64748B; font-size:0.85rem;">Configure Thermal or Normal Printer (A4/A3/A5), invoice layout, and footer terms.</p>
+        <div class="grid-half">
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Printer Type</label><select id="setPrinterType" style="width:100%;"><option>Thermal Printer</option><option>Normal Printer (A4 / A3 / A5)</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Paper Size</label><select id="setPaperSize" style="width:100%;"><option>Thermal 2-inch (58mm)</option><option>Thermal 3-inch (80mm)</option><option>A6 Quarter-Page</option><option>A5 Half-Page</option><option>A4 Standard</option><option>A3 Large</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Invoice Layout</label><select id="setLayout" style="width:100%;"><option>Compact POS</option><option>Detailed GST Tax Invoice</option><option>Modern Retail</option></select></div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Invoice Footer / Terms</label><input id="setFooter" style="width:100%;" /></div>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:14px;">
+            <input id="setShowUdhaarHistory" type="checkbox" checked />
+            <label for="setShowUdhaarHistory" style="font-size:0.82rem;font-weight:700;color:#475569;">Print Customer Credit / Udhaar History by Default</label>
+          </div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Default History Records (Last N)</label><input id="setUdhaarHistoryLimit" type="number" min="1" max="20" value="3" style="width:100%;" /></div>
+          <div style="display:flex; align-items:center; gap:8px; padding-top:8px;" title="Uncheck for small non-GST stores so 0% GST is applied on all bills">
+            <input id="setGstEnabled" type="checkbox" checked />
+            <label for="setGstEnabled" style="font-size:0.82rem;font-weight:700;color:#475569;">Enable GST on Bills (Uncheck for Non-GST Store)</label>
+          </div>
+          <div><label style="font-size:0.8rem;font-weight:700;color:#475569;">Default Desktop Printer</label><select id="setDefaultPrinter" style="width:100%;" title="Printer connected to the Desktop computer used for Print buttons"><option value="">System Default</option></select></div>
+        </div>
+        <button class="btn btn-primary" style="margin-top:12px;" onclick="saveSettings()">Save Settings</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- INVOICE PREVIEW MODAL -->
+  <div id="invoicePreviewModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.82); z-index:125; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:12px; padding:16px; width:92vw; max-width:900px; height:90vh; display:flex; flex-direction:column;">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <strong>Invoice Preview</strong>
+        <div class="row">
+          <button class="btn btn-primary btn-sm" onclick="printToDesktopPrinter()">Print to Store Printer</button>
+          <button class="btn btn-sm" onclick="printLastInvoiceBrowser()">Browser Print / PDF</button>
+          <button class="btn btn-sm btn-danger" onclick="document.getElementById('invoicePreviewModal').style.display='none'">Close</button>
+        </div>
+      </div>
+      <iframe id="invoicePreviewFrame" style="flex:1; width:100%; border:1px solid #E2E8F0; border-radius:8px; background:#fff;"></iframe>
+    </div>
+  </div>
+
+  <!-- MAXIMIZE TABLE MODAL -->
+  <div id="tableMaxModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.82); z-index:120; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:12px; padding:18px; width:96vw; height:90vh; display:flex; flex-direction:column;">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <strong id="maxTblTitle" style="font-size:1.05rem;">Table View</strong>
+        <div class="row">
+          <input id="maxTblFilter" placeholder="Filter rows..." oninput="filterMaxTable()" style="min-width:220px;" />
+          <button class="btn btn-sm btn-danger" onclick="document.getElementById('tableMaxModal').style.display='none'">Close</button>
+        </div>
+      </div>
+      <div id="maxTblWrap" style="flex:1; overflow:auto; border:1px solid #E2E8F0; border-radius:8px;"></div>
+    </div>
+  </div>
+
+  <!-- EXPORT TABLE MODAL -->
+  <div id="exportModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,.75); z-index:100; align-items:center; justify-content:center; padding:16px;">
+    <div style="background:#fff; border-radius:12px; padding:18px; width:100%; max-width:500px;">
+      <div class="row" style="justify-content:space-between; margin-bottom:12px;">
+        <strong id="expTitle">Export Data</strong>
+        <button class="btn btn-sm btn-danger" onclick="document.getElementById('exportModal').style.display='none'">Close</button>
+      </div>
+      <div class="grid-half" style="margin-bottom:10px;">
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">Filter Column</label>
+          <select id="expCol" style="width:100%;" onchange="updateExportCount()"></select>
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">Value (ID / Action / Status / Text)</label>
+          <input id="expFilter" placeholder="Filter value..." style="width:100%;" oninput="updateExportCount()" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">From Date</label>
+          <input id="expDateFrom" type="date" style="width:100%;" onchange="updateExportCount()" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">To Date</label>
+          <input id="expDateTo" type="date" style="width:100%;" onchange="updateExportCount()" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">Min (Stock / Amount)</label>
+          <input id="expMin" type="number" placeholder="Min" style="width:100%;" oninput="updateExportCount()" />
+        </div>
+        <div>
+          <label style="font-size:0.78rem;font-weight:700;color:#475569;">Max (Stock / Amount)</label>
+          <input id="expMax" type="number" placeholder="Max" style="width:100%;" oninput="updateExportCount()" />
+        </div>
+      </div>
+      <label style="font-size:0.8rem;font-weight:700;color:#475569;">Format</label>
+      <select id="expFormat" style="width:100%; margin:4px 0 10px;">
+        <option value="xlsx">Excel Workbook (.xlsx)</option>
+        <option value="csv">CSV File (.csv)</option>
+      </select>
+      <div id="expCount" style="color:#2563EB; font-weight:600; font-size:0.88rem; margin-bottom:12px;"></div>
+      <button class="btn btn-primary" style="width:100%;" onclick="runTableExport()">Download Export</button>
+    </div>
+  </div>
+
+  <!-- MOBILE BARCODE CAMERA SCANNER MODAL -->
+  <div id="scannerModal">
+    <div id="scannerBox">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <strong>Scan Product Barcode</strong>
+        <div class="row">
+          <button id="btnScanTorch" class="btn btn-sm" style="display:none;" onclick="toggleScannerTorch()" title="Turn flashlight on/off">🔦 Light</button>
+          <button class="btn btn-sm" onclick="refocusScanner(false)" title="Trigger hardware autofocus">Refocus</button>
+          <button class="btn btn-sm btn-danger" onclick="closeScanner()">Close</button>
+        </div>
+      </div>
+      <select id="scannerCamSelect" onchange="switchScannerCamera()" style="display:none; width:100%; margin-bottom:8px;" title="Select camera lens (main 1x rear lens recommended for barcodes)"></select>
+      <div id="scannerZoomRow" class="row" style="display:none; margin-bottom:8px; gap:8px;">
+        <label for="scannerZoom" style="font-size:0.8rem; font-weight:700; color:#475569;">Zoom:</label>
+        <input id="scannerZoom" type="range" min="1" max="3" step="0.1" value="1.5" oninput="setScannerZoom(this.value)" style="flex:1;" />
+        <span id="scannerZoomVal" style="font-size:0.8rem; font-weight:700; color:#1E293B; min-width:36px;">1.5x</span>
+      </div>
+      <div id="reader" style="width:100%; cursor:pointer;" title="Tap camera view to refocus immediately" onclick="refocusScanner(false)"></div>
+      <div id="scanStatus" style="margin-top:10px; padding:8px 10px; border-radius:8px; background:#EFF6FF; color:#1E3A8A; font-size:0.86rem; font-weight:600;">
+        Starting HD camera... align barcode horizontally in the box.
+      </div>
+    </div>
+  </div>
+
+<script>
+let allVariants = [], allCustomers = [], allUdhaarHist = [], allSupPayments = [], cart = [], editingInvoiceId = null, lastInvoiceId = null, dashData = null, chartObj = null, qrScanner = null, i18nDict = {};
+
+async function loadI18n() {
+  i18nDict = await api('/api/i18n').catch(() => ({}));
+  const savedLang = localStorage.getItem('bp_lang') || 'en';
+  setLanguage(savedLang);
+}
+
+function setLanguage(lang) {
+  localStorage.setItem('bp_lang', lang);
+  const sideSel = document.getElementById('sideLang');
+  const mobSel = document.getElementById('mobLang');
+  if (sideSel) sideSel.value = lang;
+  if (mobSel) mobSel.value = lang;
+  const tr = i18nDict[lang] || {};
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const key = el.getAttribute('data-i18n');
+    if (tr[key]) el.textContent = tr[key];
+  });
+  if (!editingInvoiceId && tr.btn_checkout) {
+    document.getElementById('btnCheckout').textContent = tr.btn_checkout;
+  }
+}
+
+async function api(url, opts = {}) {
+  const res = await fetch(url, { headers: { "Content-Type": "application/json" }, ...opts });
+  if (!res.ok) { const e = await res.json().catch(() => ({})); throw new Error(e.detail || res.statusText); }
+  return res.json();
+}
+
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) {
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+  }
+  document.querySelector('.sidebar').classList.remove('open');
+}
+
+async function refreshAll() {
+  const [dash, variants, customers, invoices, suppliers, purchases, returns, reports, changes, settings, udhaarHist, supPays, printerInfo, syncState] = await Promise.all([
+    api('/api/dashboard'), api('/api/variants'), api('/api/customers'), api('/api/invoices'),
+    api('/api/suppliers'), api('/api/purchases'), api('/api/returns'), api('/api/reports'),
+    api('/api/changes'), api('/api/settings'), api('/api/udhaar-payments'), api('/api/supplier-payments'),
+    api('/api/printers').catch(() => ({ printers: [] })),
+    api('/api/sync-state').catch(() => ({ latest_change_id: 0 }))
+  ]);
+  if (syncState && typeof syncState.latest_change_id === 'number') {
+    lastSeenChangeId = syncState.latest_change_id;
+  }
+  dashData = dash; allVariants = variants; allCustomers = customers; allUdhaarHist = udhaarHist; allSupPayments = supPays;
+
+  // Brand & Settings
+  document.getElementById('sideBrand').textContent = settings.store_name;
+  document.getElementById('mobBrand').textContent = settings.store_name;
+  document.getElementById('sideSub').textContent = settings.tagline || '';
+  document.getElementById('setStoreName').value = settings.store_name || '';
+  document.getElementById('setTagline').value = settings.tagline || '';
+  document.getElementById('setPhone').value = settings.phone || '';
+  document.getElementById('setGstin').value = settings.gstin || '';
+  document.getElementById('setPrinterType').value = settings.printer_type || 'Thermal Printer';
+  document.getElementById('setPaperSize').value = settings.paper_size || 'A4 Standard';
+  document.getElementById('setLayout').value = settings.invoice_layout || 'Compact POS';
+  document.getElementById('setAddress').value = settings.address || '';
+  document.getElementById('setFooter').value = settings.invoice_footer || '';
+  const showHist = settings.show_udhaar_history !== false;
+  const histLim = parseInt(settings.udhaar_history_limit || 3, 10);
+  window.storeGstEnabled = settings.gst_enabled !== false;
+  document.getElementById('setShowUdhaarHistory').checked = showHist;
+  document.getElementById('setUdhaarHistoryLimit').value = histLim;
+  document.getElementById('setGstEnabled').checked = window.storeGstEnabled;
+  const pSel = document.getElementById('setDefaultPrinter');
+  if (pSel) {
+    const printers = (printerInfo && printerInfo.printers) ? printerInfo.printers : [];
+    pSel.innerHTML = '<option value="">System Default</option>' + printers.map(p => `<option value="${p}">${p}</option>`).join('');
+    pSel.value = settings.default_printer_name || '';
+  }
+  document.getElementById('posShowUdhaarHistory').checked = showHist;
+  document.getElementById('posUdhaarHistoryLimit').value = histLim;
+
+  // Dashboard KPIs & Tables
+  document.getElementById('kpiSales').textContent = 'Rs. ' + dash.kpis.today_sales.toFixed(2);
+  document.getElementById('kpiCash').textContent = 'Rs. ' + dash.kpis.cash_in_hand.toFixed(2);
+  document.getElementById('kpiUdhaar').textContent = 'Rs. ' + dash.kpis.total_udhaar.toFixed(2);
+  document.getElementById('kpiLow').textContent = dash.kpis.low_stock_count + ' Items';
+  document.getElementById('tblDashLow').innerHTML = dash.low_stock.map(v => `<tr><td>${v.barcode}</td><td>${v.name} (${v.variant})</td><td>${v.stock_qty} ${v.unit_type}</td></tr>`).join('');
+  document.getElementById('tblDashInv').innerHTML = dash.recent_invoices.map(i => `<tr><td><a href="#" onclick="event.preventDefault(); openInvoiceForEdit(${i.id});" title="Click to edit historical bill" style="color:#2563EB; font-weight:700; text-decoration:underline;">${i.invoice_number}</a></td><td>${i.customer_name}</td><td>${i.status}</td><td>Rs. ${i.grand_total.toFixed(2)}</td></tr>`).join('');
+  document.getElementById('tblDashChg').innerHTML = dash.recent_changes.map(c => `<tr><td>${c.timestamp}</td><td>${c.document_ref}</td><td>${c.action}</td><td>${c.summary}</td></tr>`).join('');
+  renderChart();
+
+  // Dropdowns & Inventory
+  document.getElementById('posCustomer').innerHTML = customers.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+  document.getElementById('posEditInv').innerHTML = invoices.map(i => `<option value="${i.id}">${i.invoice_number} - ${i.customer_name}</option>`).join('');
+  document.getElementById('retInvoice').innerHTML = document.getElementById('posEditInv').innerHTML;
+  document.getElementById('purchSupplier').innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name} (Owed: Rs.${s.balance_owed.toFixed(2)})</option>`).join('');
+  document.getElementById('supPaySupplier').innerHTML = document.getElementById('purchSupplier').innerHTML;
+  const sd = document.getElementById('supPayDate'); if (sd && !sd.value) sd.value = new Date().toISOString().slice(0, 10);
+  renderSupplierPayments();
+  const vOpts = variants.map(v => `<option value="${v.id}">${v.barcode} - ${v.name} (${v.size}/${v.colour})</option>`).join('');
+  document.getElementById('purchVariant').innerHTML = vOpts;
+  document.getElementById('retVariant').innerHTML = vOpts;
+  document.getElementById('retExchVariant').innerHTML = vOpts;
+
+  document.getElementById('tblVariants').innerHTML = variants.map(v => `
+    <tr>
+      <td>${v.barcode}</td><td>${v.name}</td><td>${v.category}</td><td>${v.size}/${v.colour}</td>
+      <td>Rs. ${v.purchase_price.toFixed(2)}</td>
+      <td>Rs. ${v.selling_price.toFixed(2)}</td>
+      <td><input id="stk_${v.id}" type="number" value="${Math.round(v.stock_qty)}" style="width:75px;"/></td>
+      <td><button class="btn" onclick="updateStock(${v.id})">Save</button></td>
+    </tr>`).join('');
+  document.getElementById('tblPurchases').innerHTML = purchases.map(p => `<tr><td>${p.purchase_number}</td><td>${p.supplier_name}</td><td>Rs. ${p.input_gst_total.toFixed(2)}</td><td>Rs. ${p.grand_total.toFixed(2)}</td><td>Rs. ${p.balance_due.toFixed(2)}</td></tr>`).join('');
+  document.getElementById('tblReturns').innerHTML = returns.map(r => `<tr><td>${r.return_number}</td><td>${r.invoice_number}</td><td>${r.customer_name}</td><td>${r.return_type}</td><td>Rs. ${r.refund_credit_amount.toFixed(2)}</td><td><button class="btn btn-sm" onclick="window.open('/api/returns/${r.id}/print','_blank')">Print Bill</button></td></tr>`).join('');
+  renderCustomerTables();
+  const dInput = document.getElementById('custSettleDate'); if (dInput && !dInput.value) dInput.value = new Date().toISOString().slice(0, 10);
+  renderReportsSection(reports);
+  document.getElementById('reportsPre').textContent = JSON.stringify(reports, null, 2);
+  document.getElementById('tblChanges').innerHTML = changes.map(c => `<tr><td>${c.timestamp}</td><td>${c.entity_type}</td><td>${c.document_ref}</td><td>v${c.version}</td><td>${c.action}</td><td>${c.summary}</td></tr>`).join('');
+}
+
+function renderChart() {
+  if (!dashData) return;
+  const key = document.getElementById('chartFilter').value;
+  const dataset = dashData.charts[key] || {};
+  const labels = Object.keys(dataset), values = Object.values(dataset);
+  if (chartObj) chartObj.destroy();
+  const ctx = document.getElementById('salesChart').getContext('2d');
+  const type = key === 'payment_modes' ? 'doughnut' : ((key === 'daily_7d' || key === 'daily_30d' || key === 'daily_profit_14d') ? 'line' : 'bar');
+  const lineColor = key === 'daily_profit_14d' ? '#10B981' : '#2563EB';
+  const fillColor = key === 'daily_profit_14d' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(37, 99, 235, 0.22)';
+  chartObj = new Chart(ctx, {
+    type,
+    data: {
+      labels,
+      datasets: [{
+        label: key === 'daily_profit_14d' ? 'Profit (Rs.)' : 'Sales (Rs.)',
+        data: values,
+        backgroundColor: type === 'doughnut' ? ['#10B981','#2563EB','#8B5CF6','#06B6D4','#F59E0B'] : fillColor,
+        borderColor: lineColor,
+        borderWidth: 2,
+        fill: type === 'line',
+        tension: 0.35
+      }]
+    },
+    options: { responsive: true, plugins: { legend: { display: type === 'doughnut' } } }
+  });
+}
+
+function exportChartCsv() {
+  if (!dashData) return;
+  const key = document.getElementById('chartFilter').value;
+  const data = dashData.charts[key] || {};
+  const rows = ['Label,Amount_INR', ...Object.entries(data).map(([k, v]) => `"${k}",${v.toFixed(2)}`)];
+  const blob = new Blob([rows.join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${key}.csv`; a.click();
+}
+
+function filterSuggestions() {
+  const q = document.getElementById('posSearch').value.trim().toLowerCase();
+  const box = document.getElementById('sugList');
+  if (!q) { box.style.display = 'none'; return; }
+  const matches = allVariants.filter(v => `${v.barcode} ${v.name} ${v.sku} ${v.size} ${v.colour}`.toLowerCase().includes(q)).slice(0, 12);
+  if (!matches.length) { box.style.display = 'none'; return; }
+  box.innerHTML = matches.map(v => `<div class="sug-item" onclick="addToCart(${v.id})"><b>${v.barcode}</b> | ${v.name} (${v.size}/${v.colour}) - Rs.${v.selling_price.toFixed(2)} [Stock: ${v.stock_qty}]</div>`).join('');
+  box.style.display = 'block';
+}
+
+function addToCart(variantId) {
+  const v = allVariants.find(x => x.id === variantId);
+  if (!v) return;
+  const qty = parseInt(document.getElementById('posQty').value || '1', 10);
+  cart.push({ variant_id: v.id, name: `${v.name} (${v.size}/${v.colour})`, rate: v.selling_price, cost: v.purchase_price || 0, disc: 0, gst: v.gst_rate, qty });
+  document.getElementById('posSearch').value = '';
+  document.getElementById('sugList').style.display = 'none';
+  renderCart();
+}
+
+function getBelowCostWarnings() {
+  const warns = [];
+  cart.forEach(c => {
+    const netUnit = c.qty > 0 ? ((c.rate * c.qty) - (c.disc || 0)) / c.qty : c.rate;
+    if ((c.cost || 0) > 0 && netUnit < c.cost) {
+      warns.push(`${c.name}: Sale Rs. ${netUnit.toFixed(2)} < Cost Rs. ${c.cost.toFixed(2)}`);
+    }
+  });
+  return warns;
+}
+
+function renderCart() {
+  let sub = 0, gst = 0;
+  const gstOn = window.storeGstEnabled !== false;
+  document.getElementById('tblCart').innerHTML = cart.map((c, i) => {
+    const gstPct = gstOn ? c.gst : 0;
+    const net = Math.max(0, (c.rate * c.qty) - (c.disc || 0)), tax = net * gstPct / 100, tot = net + tax;
+    const netUnit = c.qty > 0 ? net / c.qty : c.rate;
+    const belowCost = (c.cost || 0) > 0 && netUnit < c.cost;
+    sub += net; gst += tax;
+    return `<tr style="${belowCost ? 'background:#FEF2F2;' : ''}">
+      <td>${c.name}${belowCost ? ' <span style="color:#B91C1C;font-size:0.75rem;font-weight:700;">(Below Cost!)</span>' : ''}</td>
+      <td><input type="number" min="1" step="1" value="${c.qty}" onchange="cart[${i}].qty=Math.max(1,parseInt(this.value||'1',10));renderCart()" style="width:60px; min-height:32px; padding:4px 6px;"/></td>
+      <td><input type="number" min="0" step="1" value="${c.rate}" onchange="cart[${i}].rate=Math.max(0,parseFloat(this.value||'0'));renderCart()" style="width:80px; min-height:32px; padding:4px 6px;"/></td>
+      <td><input type="number" min="0" step="1" value="${c.disc || 0}" onchange="cart[${i}].disc=Math.max(0,parseFloat(this.value||'0'));renderCart()" style="width:70px; min-height:32px; padding:4px 6px;"/></td>
+      <td>${gstOn ? gstPct + '%' : '0% (Off)'}</td>
+      <td><b>${tot.toFixed(2)}</b></td>
+      <td><button class="btn btn-danger" onclick="cart.splice(${i},1);renderCart()">X</button></td>
+    </tr>`;
+  }).join('');
+  const disc = parseFloat(document.getElementById('posBillDisc').value || '0');
+  const grand = Math.max(0, sub + gst - disc);
+  document.getElementById('posGrandTotal').textContent = `Grand Total: Rs. ${grand.toFixed(2)}`;
+  const paid = parseFloat(document.getElementById('payCash').value || '0')
+    + parseFloat(document.getElementById('payUpi').value || '0')
+    + parseFloat(document.getElementById('payCard').value || '0');
+  const due = Math.max(0, grand - paid);
+  document.getElementById('posUdhaarDue').textContent = `Udhaar / Balance Due: Rs. ${due.toFixed(2)}`;
+  const warns = getBelowCostWarnings();
+  const warnEl = document.getElementById('posCostWarning');
+  if (warnEl) {
+    if (warns.length) {
+      warnEl.style.display = 'block';
+      warnEl.innerHTML = '⚠ Below Cost Price Warning:<br/>• ' + warns.join('<br/>• ');
+    } else {
+      warnEl.style.display = 'none';
+      warnEl.innerHTML = '';
+    }
+  }
+}
+
+function setPosSegment(mode) {
+  const isEdit = mode === 'edit';
+  document.getElementById('editBillBox').style.display = isEdit ? 'flex' : 'none';
+  document.getElementById('segNewBill').className = isEdit ? 'btn' : 'btn btn-primary';
+  document.getElementById('segEditBill').className = isEdit ? 'btn btn-primary' : 'btn';
+  if (!isEdit && editingInvoiceId !== null) clearCart();
+}
+
+function filterPosCustomers() {
+  const q = document.getElementById('posCustSearch').value.trim().toLowerCase();
+  const filtered = q
+    ? allCustomers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes(q))
+    : allCustomers;
+  document.getElementById('posCustomer').innerHTML = filtered
+    .map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+}
+
+function clearCart() {
+  cart = []; editingInvoiceId = null;
+  document.getElementById('posBillDisc').value = '0';
+  document.getElementById('payCash').value = '0';
+  document.getElementById('payUpi').value = '0';
+  document.getElementById('payCard').value = '0';
+  document.getElementById('btnCheckout').textContent = 'Complete Bill & Save';
+  renderCart();
+}
+
+async function openInvoiceForEdit(id) {
+  showPage('pos');
+  setPosSegment('edit');
+  document.getElementById('posEditInv').value = String(id);
+  await loadInvoiceForEdit();
+}
+
+async function loadInvoiceForEdit() {
+  const id = document.getElementById('posEditInv').value;
+  if (!id) return;
+  const inv = await api(`/api/invoices/${id}`);
+  editingInvoiceId = inv.id; lastInvoiceId = inv.id;
+  cart = inv.items.map(it => {
+    const v = allVariants.find(x => x.id === it.variant_id);
+    return { variant_id: it.variant_id, name: it.description, rate: it.unit_price, cost: v ? v.purchase_price : 0, disc: it.discount_amount || 0, gst: it.gst_rate, qty: Number(it.quantity) };
+  });
+  document.getElementById('posCustomer').value = inv.customer_id;
+  document.getElementById('posBillDisc').value = inv.bill_discount;
+  document.getElementById('payCash').value = inv.paid_cash;
+  document.getElementById('payUpi').value = inv.paid_upi;
+  document.getElementById('payCard').value = inv.paid_card;
+  document.getElementById('btnCheckout').textContent = `Update Bill (${inv.invoice_number})`;
+  renderCart();
+}
+
+function _buildPosPayload() {
+  return {
+    customer_id: parseInt(document.getElementById('posCustomer').value, 10),
+    lines: cart.map(c => ({ variant_id: c.variant_id, quantity: c.qty, item_discount: c.disc || 0, unit_price: c.rate })),
+    bill_discount: parseFloat(document.getElementById('posBillDisc').value || '0'),
+    paid_cash: parseFloat(document.getElementById('payCash').value || '0'),
+    paid_upi: parseFloat(document.getElementById('payUpi').value || '0'),
+    paid_card: parseFloat(document.getElementById('payCard').value || '0'),
+  };
+}
+
+async function submitInvoice(silent = false) {
+  if (!cart.length) { if (!silent) alert('Add items to cart first'); return null; }
+  const warns = getBelowCostWarnings();
+  if (warns.length && !confirm('Warning: Selling below Cost Price:\n\n• ' + warns.join('\n• ') + '\n\nContinue saving this bill?')) return null;
+  const payload = _buildPosPayload();
+  try {
+    const saved = editingInvoiceId
+      ? await api(`/api/invoices/${editingInvoiceId}`, { method: 'PUT', body: JSON.stringify(payload) })
+      : await api('/api/invoices', { method: 'POST', body: JSON.stringify(payload) });
+    lastInvoiceId = saved.id;
+    if (!silent) alert(`Saved ${saved.invoice_number} (v${saved.version}) | Total: Rs. ${saved.grand_total.toFixed(2)}`);
+    clearCart(); await refreshAll();
+    return saved;
+  } catch (e) { alert(e.message); return null; }
+}
+
+function _invoicePrintQuery() {
+  const showHist = document.getElementById('posShowUdhaarHistory')?.checked ?? true;
+  const histLimit = Math.max(1, Math.min(20, parseInt(document.getElementById('posUdhaarHistoryLimit')?.value || '3', 10)));
+  return `show_history=${showHist}&history_limit=${histLimit}`;
+}
+
+async function previewLastInvoice() {
+  const frame = document.getElementById('invoicePreviewFrame');
+  if (cart.length > 0) {
+    try {
+      const resp = await fetch(`/api/invoices/preview?${_invoicePrintQuery()}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(_buildPosPayload()),
+      });
+      if (!resp.ok) throw new Error(await resp.text());
+      frame.removeAttribute('src');
+      frame.srcdoc = await resp.text();
+      document.getElementById('invoicePreviewModal').style.display = 'flex';
+    } catch (e) {
+      alert('Preview error: ' + e.message);
+    }
+    return;
+  }
+  if (!lastInvoiceId) return alert('Add items to cart or load an invoice first');
+  frame.removeAttribute('srcdoc');
+  frame.src = `/api/invoices/${lastInvoiceId}/print?preview=true&${_invoicePrintQuery()}&_t=${Date.now()}`;
+  document.getElementById('invoicePreviewModal').style.display = 'flex';
+}
+
+async function printLastInvoiceBrowser() {
+  if (cart.length > 0) {
+    const saved = await submitInvoice(true);
+    if (!saved) return;
+  }
+  if (!lastInvoiceId) return alert('Add items to cart or load an invoice first');
+  window.open(`/api/invoices/${lastInvoiceId}/print?${_invoicePrintQuery()}&_t=${Date.now()}`, '_blank');
+}
+
+async function printToDesktopPrinter() {
+  let savedNew = null;
+  if (cart.length > 0) {
+    savedNew = await submitInvoice(true);
+    if (!savedNew) return;
+  }
+  if (!lastInvoiceId) return alert('Add items to cart or load an invoice first');
+  try {
+    const res = await api(`/api/invoices/${lastInvoiceId}/print-desktop?${_invoicePrintQuery()}`, { method: 'POST' });
+    if (savedNew) {
+      alert(`Bill ${savedNew.invoice_number} (Rs. ${savedNew.grand_total.toFixed(2)}) is saved and printing to: ${res.printer}`);
+    } else {
+      alert(`Printing ${res.invoice_number} on Desktop printer: ${res.printer}`);
+    }
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+async function shareLastWhatsApp() {
+  if (!lastInvoiceId) return alert('Complete or load an invoice first');
+  const inv = await api(`/api/invoices/${lastInvoiceId}`);
+  window.open(inv.whatsapp_url, '_blank');
+}
+
+let scannerBusy = false;
+let refocusTimer = null;
+
+async function openScanner() {
+  document.getElementById('scannerModal').style.display = 'flex';
+  const statusEl = document.getElementById('scanStatus');
+  statusEl.textContent = 'Starting HD camera... align barcode horizontally in the box.';
+  scannerBusy = false;
+  if (refocusTimer) { clearInterval(refocusTimer); refocusTimer = null; }
+
+  const formats = (typeof Html5QrcodeSupportedFormats !== 'undefined') ? [
+    Html5QrcodeSupportedFormats.CODE_39,
+    Html5QrcodeSupportedFormats.CODE_128,
+    Html5QrcodeSupportedFormats.EAN_13,
+    Html5QrcodeSupportedFormats.EAN_8,
+    Html5QrcodeSupportedFormats.UPC_A,
+    Html5QrcodeSupportedFormats.UPC_E,
+    Html5QrcodeSupportedFormats.QR_CODE,
+  ] : undefined;
+
+  qrScanner = new Html5Qrcode('reader', {
+    formatsToSupport: formats,
+    experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+    verbose: false,
+  });
+
+  const onDecode = async (decodedText) => {
+    if (scannerBusy) return;
+    scannerBusy = true;
+    const cleaned = decodedText.replace(/^\*+|\*+$/g, '').trim().toLowerCase();
+    statusEl.textContent = `Scanned: "${cleaned}" — looking up item...`;
+
+    if (!allVariants.length) {
+      allVariants = await api('/api/variants').catch(() => []);
+    }
+    const match = allVariants.find(
+      v => v.barcode.toLowerCase() === cleaned || (v.sku && v.sku.toLowerCase() === cleaned)
+    );
+
+    if (match) {
+      addToCart(match.id);
+      showPage('pos');
+      statusEl.textContent = `Added: ${match.name} (${match.barcode})`;
+      await closeScanner();
+    } else {
+      statusEl.textContent = `Scanned "${cleaned}" — not found in catalog. Try again or close.`;
+      document.getElementById('posSearch').value = cleaned;
+      filterSuggestions();
+      setTimeout(() => { scannerBusy = false; }, 900);
+    }
+  };
+
+  try {
+    let camTarget = { facingMode: 'environment' };
+    const camSel = document.getElementById('scannerCamSelect');
+    if (typeof Html5Qrcode.getCameras === 'function') {
+      const cams = await Html5Qrcode.getCameras().catch(() => []);
+      if (cams && cams.length > 1) {
+        camSel.innerHTML = cams.map((c, idx) => `<option value="${c.id}">${c.label || ('Camera ' + (idx + 1))}</option>`).join('');
+        camSel.style.display = 'block';
+        const savedId = localStorage.getItem('bp_scanner_cam');
+        const hasSaved = savedId && cams.some(c => c.id === savedId);
+        if (hasSaved) {
+          camSel.value = savedId;
+        } else {
+          const backMain = cams.find(c => {
+            const lb = (c.label || '').toLowerCase();
+            return (lb.includes('back') || lb.includes('rear') || lb.includes('environment'))
+              && !lb.includes('ultra') && !lb.includes('0.5') && !lb.includes('macro') && !lb.includes('tele') && !lb.includes('wide');
+          }) || cams.find(c => /back|rear|environment/i.test(c.label || '')) || cams[0];
+          if (backMain) camSel.value = backMain.id;
+        }
+        camTarget = camSel.value;
+      } else {
+        camSel.style.display = 'none';
+      }
+    }
+    const videoConstraints = typeof camTarget === 'string'
+      ? { deviceId: { exact: camTarget }, width: { min: 1280, ideal: 1920 }, height: { min: 720, ideal: 1080 } }
+      : { facingMode: 'environment', width: { min: 1280, ideal: 1920 }, height: { min: 720, ideal: 1080 } };
+    await qrScanner.start(
+      camTarget,
+      {
+        fps: 25,
+        disableFlip: true,
+        qrbox: (vw, vh) => ({
+          width: Math.min(480, Math.floor(vw * 0.9)),
+          height: Math.min(200, Math.floor(vh * 0.42)),
+        }),
+        videoConstraints,
+      },
+      onDecode,
+      () => {}
+    );
+    const resLabel = await upgradeCameraResolutionAndFocus();
+    statusEl.textContent = `HD Camera ready (${resLabel}, Center Auto-Focus) — hold tag ~20cm away.`;
+  } catch (err) {
+    statusEl.textContent = 'Camera error: ' + err;
+    alert('Camera access requires HTTPS or localhost: ' + err);
+    await closeScanner();
+  }
+}
+
+async function switchScannerCamera() {
+  const camSel = document.getElementById('scannerCamSelect');
+  if (camSel && camSel.value) {
+    localStorage.setItem('bp_scanner_cam', camSel.value);
+  }
+  await closeScanner();
+  await openScanner();
+}
+
+let scannerTorchOn = false;
+
+function _getActiveVideoTrack() {
+  const video = document.querySelector('#reader video');
+  const stream = video && video.srcObject;
+  return stream && stream.getVideoTracks && stream.getVideoTracks()[0];
+}
+
+async function upgradeCameraResolutionAndFocus() {
+  scannerTorchOn = false;
+  try {
+    const track = _getActiveVideoTrack();
+    if (!track) return 'Auto';
+    if (track.applyConstraints) {
+      try {
+        await track.applyConstraints({ width: { ideal: 1920 }, height: { ideal: 1080 } });
+      } catch (_) {
+        try { await track.applyConstraints({ width: { ideal: 1280 }, height: { ideal: 720 } }); } catch (_) {}
+      }
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      const adv = {};
+      if (caps.focusMode && caps.focusMode.includes('continuous')) {
+        adv.focusMode = 'continuous';
+      }
+      if (caps.pointsOfInterest) {
+        adv.pointsOfInterest = [{ x: 0.5, y: 0.5 }];
+      }
+      const zoomRow = document.getElementById('scannerZoomRow');
+      const zoomInput = document.getElementById('scannerZoom');
+      if (caps.zoom && typeof caps.zoom.min === 'number' && typeof caps.zoom.max === 'number' && caps.zoom.max > caps.zoom.min) {
+        const initZoom = Math.min(caps.zoom.max, Math.max(caps.zoom.min, 1.5));
+        zoomInput.min = String(caps.zoom.min);
+        zoomInput.max = String(Math.min(caps.zoom.max, 4));
+        zoomInput.step = String(caps.zoom.step || 0.1);
+        zoomInput.value = String(initZoom);
+        document.getElementById('scannerZoomVal').textContent = initZoom.toFixed(1) + 'x';
+        zoomRow.style.display = 'flex';
+        adv.zoom = initZoom;
+      } else {
+        zoomRow.style.display = 'none';
+      }
+      const torchBtn = document.getElementById('btnScanTorch');
+      torchBtn.style.display = caps.torch ? 'inline-block' : 'none';
+      if (Object.keys(adv).length) {
+        await track.applyConstraints({ advanced: [adv] }).catch(() => {});
+      }
+    }
+    const st = track.getSettings ? track.getSettings() : {};
+    return (st.width && st.height) ? `${st.width}x${st.height}` : 'HD';
+  } catch (_) {
+    return 'HD';
+  }
+}
+
+async function setScannerZoom(val) {
+  const z = parseFloat(val);
+  document.getElementById('scannerZoomVal').textContent = z.toFixed(1) + 'x';
+  try {
+    const track = _getActiveVideoTrack();
+    if (track && track.applyConstraints) {
+      await track.applyConstraints({ advanced: [{ zoom: z }] });
+    }
+  } catch (_) {}
+}
+
+async function toggleScannerTorch() {
+  try {
+    const track = _getActiveVideoTrack();
+    if (!track || !track.applyConstraints) return;
+    scannerTorchOn = !scannerTorchOn;
+    await track.applyConstraints({ advanced: [{ torch: scannerTorchOn }] });
+    document.getElementById('btnScanTorch').textContent = scannerTorchOn ? '🔦 Off' : '🔦 Light';
+  } catch (_) {}
+}
+
+async function applyContinuousAutofocus() {
+  try {
+    const track = _getActiveVideoTrack();
+    if (!track || !track.getCapabilities) return;
+    const caps = track.getCapabilities();
+    const adv = {};
+    if (caps.focusMode && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+    if (caps.pointsOfInterest) adv.pointsOfInterest = [{ x: 0.5, y: 0.5 }];
+    if (Object.keys(adv).length) {
+      await track.applyConstraints({ advanced: [adv] });
+    }
+  } catch (_) {}
+}
+
+async function refocusScanner(silent = false) {
+  const statusEl = document.getElementById('scanStatus');
+  try {
+    const track = _getActiveVideoTrack();
+    if (track && track.getCapabilities) {
+      const caps = track.getCapabilities();
+      if (caps.focusMode && caps.focusMode.includes('single-shot')) {
+        await track.applyConstraints({
+          advanced: [{ focusMode: 'single-shot', ...(caps.pointsOfInterest ? { pointsOfInterest: [{ x: 0.5, y: 0.5 }] } : {}) }]
+        }).catch(() => {});
+        await new Promise(r => setTimeout(r, 400));
+      }
+      await applyContinuousAutofocus();
+      if (!silent) statusEl.textContent = 'Camera refocused on center — hold barcode steady.';
+    }
+  } catch (_) {}
+}
+
+async function closeScanner() {
+  if (refocusTimer) { clearInterval(refocusTimer); refocusTimer = null; }
+  const modal = document.getElementById('scannerModal');
+  if (qrScanner) {
+    try { await qrScanner.stop(); } catch (_) {}
+    try { qrScanner.clear(); } catch (_) {}
+    qrScanner = null;
+  }
+  modal.style.display = 'none';
+  scannerBusy = false;
+}
+
+async function addVariant() {
+  try {
+    await api('/api/variants', { method: 'POST', body: JSON.stringify({
+      name: document.getElementById('invName').value,
+      category: document.getElementById('invCategory').value,
+      barcode: document.getElementById('invBarcode').value,
+      size: document.getElementById('invSize').value,
+      colour: document.getElementById('invColour').value,
+      selling_price: parseFloat(document.getElementById('invPrice').value || '0'),
+      stock_qty: parseInt(document.getElementById('invStock').value || '0', 10),
+    })});
+    await refreshAll();
+  } catch (e) { alert(e.message); }
+}
+
+async function updateStock(id) {
+  const qty = parseInt(document.getElementById('stk_' + id).value || '0', 10);
+  await api(`/api/variants/${id}/stock`, { method: 'PUT', body: JSON.stringify({ stock_qty: qty }) });
+  await refreshAll();
+}
+
+function setPurchSegment(mode) {
+  const isPay = mode === 'pay';
+  document.getElementById('boxPurchNew').style.display = isPay ? 'none' : 'flex';
+  document.getElementById('boxPurchPay').style.display = isPay ? 'flex' : 'none';
+  document.getElementById('segPurchNew').className = isPay ? 'btn' : 'btn btn-primary';
+  document.getElementById('segPurchPay').className = isPay ? 'btn btn-primary' : 'btn';
+}
+
+function renderSupplierPayments() {
+  const q = (document.getElementById('supPaySearch')?.value || '').trim().toLowerCase();
+  const rows = q ? allSupPayments.filter(r => `${r.voucher_number} ${r.payment_date} ${r.supplier_name} ${r.payment_mode} ${r.reference_no || ''} ${r.notes || ''}`.toLowerCase().includes(q)) : allSupPayments;
+  document.getElementById('tblSupPayHist').innerHTML = rows.map(r => `<tr><td>${r.voucher_number}</td><td>${r.payment_date}</td><td>${r.supplier_name}</td><td>${r.payment_mode}</td><td>${r.reference_no || ''}</td><td>Rs. ${r.amount.toFixed(2)}</td><td>Rs. ${r.balance_after.toFixed(2)}</td></tr>`).join('');
+}
+
+async function recordSupplierPayment() {
+  const supId = parseInt(document.getElementById('supPaySupplier').value, 10);
+  const amt = parseFloat(document.getElementById('supPayAmt').value || '0');
+  if (!supId || amt <= 0) return alert('Select supplier and enter positive amount');
+  await api(`/api/suppliers/${supId}/payments`, {
+    method: 'POST',
+    body: JSON.stringify({
+      amount: amt,
+      payment_date: document.getElementById('supPayDate').value || null,
+      payment_mode: document.getElementById('supPayMode').value,
+      reference_no: document.getElementById('supPayRef').value || null,
+      notes: document.getElementById('supPayNotes').value || null,
+    })
+  });
+  document.getElementById('supPayAmt').value = '';
+  document.getElementById('supPayRef').value = '';
+  document.getElementById('supPayNotes').value = '';
+  await refreshAll();
+}
+
+async function recordPurchase() {
+  await api('/api/purchases', { method: 'POST', body: JSON.stringify({
+    supplier_id: parseInt(document.getElementById('purchSupplier').value, 10),
+    variant_id: parseInt(document.getElementById('purchVariant').value, 10),
+    quantity: parseInt(document.getElementById('purchQty').value || '1', 10),
+    unit_cost: parseFloat(document.getElementById('purchCost').value || '0'),
+    amount_paid: parseFloat(document.getElementById('purchPaid').value || '0'),
+  })});
+  await refreshAll();
+}
+
+let retMultiMode = false, retCart = [];
+
+function setRetSegment(mode) {
+  retMultiMode = mode === 'multi';
+  document.getElementById('boxRetMulti').style.display = retMultiMode ? 'block' : 'none';
+  document.getElementById('btnAddRetLine').style.display = retMultiMode ? 'inline-block' : 'none';
+  document.getElementById('segRetSingle').className = retMultiMode ? 'btn' : 'btn btn-primary';
+  document.getElementById('segRetMulti').className = retMultiMode ? 'btn btn-primary' : 'btn';
+  if (!retMultiMode) { retCart = []; renderRetCart(); }
+}
+
+function addRetLine() {
+  const rv = document.getElementById('retVariant');
+  const ev = document.getElementById('retExchVariant');
+  const act = document.getElementById('retType').value;
+  const qty = parseInt(document.getElementById('retQty').value || '1', 10);
+  retCart.push({
+    returned_variant_id: parseInt(rv.value, 10),
+    returned_label: rv.options[rv.selectedIndex].text,
+    quantity: qty,
+    action_type: act,
+    exchange_variant_id: act === 'EXCHANGE' ? parseInt(ev.value, 10) : null,
+    exchange_label: act === 'EXCHANGE' ? ev.options[ev.selectedIndex].text : '-',
+  });
+  renderRetCart();
+}
+
+function renderRetCart() {
+  document.getElementById('tblRetCart').innerHTML = retCart.map((l, i) => `
+    <tr><td>${l.returned_label}</td><td>${l.quantity}</td><td>${l.action_type}</td><td>${l.exchange_label}</td>
+    <td><button class="btn btn-sm btn-danger" onclick="retCart.splice(${i},1);renderRetCart()">X</button></td></tr>`).join('');
+}
+
+async function processReturn() {
+  const invId = parseInt(document.getElementById('retInvoice').value, 10);
+  const payload = retMultiMode && retCart.length
+    ? { invoice_id: invId, lines: retCart }
+    : {
+        invoice_id: invId,
+        returned_variant_id: parseInt(document.getElementById('retVariant').value, 10),
+        quantity: parseInt(document.getElementById('retQty').value || '1', 10),
+        return_type: document.getElementById('retType').value,
+        exchange_variant_id: parseInt(document.getElementById('retExchVariant').value, 10),
+      };
+  const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
+  retCart = []; renderRetCart();
+  await refreshAll();
+  window.open(`/api/returns/${saved.id}/print`, '_blank');
+}
+
+function renderCustomerTables() {
+  const cq = (document.getElementById('custTableSearch')?.value || '').trim().toLowerCase();
+  const filteredC = cq ? allCustomers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes(cq)) : allCustomers;
+  document.getElementById('tblCustomers').innerHTML = filteredC.map(c => `<tr><td>${c.name}</td><td>${c.phone}</td><td>Rs. ${c.udhaar_balance.toFixed(2)}</td><td>Rs. ${c.store_credit_balance.toFixed(2)}</td><td class="row"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm" onclick="settleUdhaar(${c.id})">Pay</button></td></tr>`).join('');
+
+  const hq = (document.getElementById('udhaarHistSearch')?.value || '').trim().toLowerCase();
+  const filteredH = hq ? allUdhaarHist.filter(u => `${u.receipt_number} ${u.payment_date} ${u.customer_name} ${u.payment_mode} ${u.notes || ''}`.toLowerCase().includes(hq)) : allUdhaarHist;
+  document.getElementById('tblUdhaarHist').innerHTML = filteredH.map(u => `<tr><td>${u.receipt_number}</td><td>${u.payment_date}</td><td>${u.customer_name}</td><td>${u.payment_mode}</td><td>Rs. ${u.amount.toFixed(2)}</td><td>Rs. ${u.balance_after.toFixed(2)}</td><td>${u.notes || ''}</td></tr>`).join('');
+}
+
+let selectedSettleCustId = null;
+
+function setCustSegment(mode) {
+  const isSettle = mode === 'settle';
+  document.getElementById('boxCustAdd').style.display = isSettle ? 'none' : 'flex';
+  document.getElementById('boxCustSettle').style.display = isSettle ? 'flex' : 'none';
+  document.getElementById('segCustAdd').className = isSettle ? 'btn' : 'btn btn-primary';
+  document.getElementById('segCustSettle').className = isSettle ? 'btn btn-primary' : 'btn';
+}
+
+function filterCustSuggestions() {
+  const q = document.getElementById('custSettleSearch').value.trim().toLowerCase();
+  const box = document.getElementById('custSugList');
+  if (!q) { box.style.display = 'none'; return; }
+  const matches = allCustomers.filter(c => `${c.name} ${c.phone}`.toLowerCase().includes(q)).slice(0, 10);
+  if (!matches.length) { box.style.display = 'none'; return; }
+  box.innerHTML = matches.map(c => `<div class="sug-item" onclick="pickCustForSettle(${c.id})"><b>${c.name}</b> (${c.phone}) - Udhaar: Rs.${c.udhaar_balance.toFixed(2)}</div>`).join('');
+  box.style.display = 'block';
+}
+
+function pickCustForSettle(id) {
+  const c = allCustomers.find(x => x.id === id);
+  if (!c) return;
+  selectedSettleCustId = c.id;
+  document.getElementById('custSettleSearch').value = `${c.name} (${c.phone})`;
+  document.getElementById('custSettleAmt').value = c.udhaar_balance.toFixed(2);
+  document.getElementById('custSugList').style.display = 'none';
+}
+
+async function settleSelectedUdhaar() {
+  if (!selectedSettleCustId) return alert('Search and select a customer first');
+  const amt = parseFloat(document.getElementById('custSettleAmt').value || '0');
+  if (amt <= 0) return alert('Enter a positive payment amount');
+  const pDate = document.getElementById('custSettleDate').value || null;
+  const pMode = document.getElementById('custSettleMode').value || 'CASH';
+  const pNotes = document.getElementById('custSettleNotes').value || null;
+  try {
+    await api(`/api/customers/${selectedSettleCustId}/udhaar`, {
+      method: 'POST',
+      body: JSON.stringify({ amount: amt, payment_date: pDate, payment_mode: pMode, notes: pNotes })
+    });
+    selectedSettleCustId = null;
+    document.getElementById('custSettleSearch').value = '';
+    document.getElementById('custSettleAmt').value = '';
+    document.getElementById('custSettleNotes').value = '';
+    await refreshAll();
+  } catch (e) {
+    alert(e.message);
+  }
+}
+
+let editingCustomerId = null;
+
+function editCustomer(id) {
+  const c = allCustomers.find(x => x.id === id);
+  if (!c) return;
+  editingCustomerId = c.id;
+  setCustSegment('add');
+  document.getElementById('custName').value = c.name;
+  document.getElementById('custPhone').value = c.phone;
+  document.getElementById('custGstin').value = c.gstin || '';
+  document.getElementById('btnCustSave').textContent = 'Update Customer';
+  document.getElementById('btnCustCancelEdit').style.display = 'inline-block';
+}
+
+function cancelCustEdit() {
+  editingCustomerId = null;
+  document.getElementById('custName').value = '';
+  document.getElementById('custPhone').value = '';
+  document.getElementById('custGstin').value = '';
+  document.getElementById('btnCustSave').textContent = 'Add Customer';
+  document.getElementById('btnCustCancelEdit').style.display = 'none';
+}
+
+async function saveCustomer() {
+  const payload = {
+    name: document.getElementById('custName').value,
+    phone: document.getElementById('custPhone').value,
+    gstin: document.getElementById('custGstin').value,
+  };
+  if (editingCustomerId) {
+    await api(`/api/customers/${editingCustomerId}`, { method: 'PUT', body: JSON.stringify(payload) });
+  } else {
+    await api('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
+  }
+  cancelCustEdit();
+  await refreshAll();
+}
+
+function settleUdhaar(id) {
+  setCustSegment('settle');
+  pickCustForSettle(id);
+  document.getElementById('custSettleAmt')?.focus();
+}
+
+async function syncContext() {
+  await api('/api/changes/sync-context', { method: 'POST' });
+  alert('CONTEXT.md synced!');
+}
+
+let repProfitChartObj = null;
+function setRepTab(tab) {
+  ['prod', 'period', 'raw'].forEach(k => {
+    const cap = k.charAt(0).toUpperCase() + k.slice(1);
+    document.getElementById('repTab' + cap).style.display = k === tab ? 'block' : 'none';
+    document.getElementById('btnRepTab' + cap).className = k === tab ? 'btn btn-primary' : 'btn';
+  });
+}
+
+function renderReportsSection(reports) {
+  const periods = reports.period_summary || [];
+  const todayRow = periods.find(p => p.period.includes('Today')) || {};
+  const weekRow = periods.find(p => p.period.includes('Week')) || {};
+  const monthRow = periods.find(p => p.period.includes('Month')) || {};
+  const allRow = periods.find(p => p.period.includes('All Time')) || {};
+  document.getElementById('repTodayProfit').textContent = 'Rs. ' + Number(todayRow.actual_profit || 0).toFixed(2);
+  document.getElementById('repWeekProfit').textContent = 'Rs. ' + Number(weekRow.actual_profit || 0).toFixed(2);
+  document.getElementById('repMonthProfit').textContent = 'Rs. ' + Number(monthRow.actual_profit || 0).toFixed(2);
+  document.getElementById('repMarginPct').textContent = Number(allRow.margin_pct || 0).toFixed(2) + '%';
+
+  document.getElementById('tblRepProducts').innerHTML = (reports.product_profit || []).map(r => `
+    <tr>
+      <td>${r.barcode}</td><td>${r.name}</td><td>${r.category}</td>
+      <td>Rs. ${Number(r.cost_price).toFixed(2)}</td>
+      <td>Rs. ${Number(r.selling_price).toFixed(2)}</td>
+      <td>${Number(r.qty_sold).toFixed(2)}</td>
+      <td>Rs. ${Number(r.net_revenue).toFixed(2)}</td>
+      <td>Rs. ${Number(r.total_cost).toFixed(2)}</td>
+      <td style="font-weight:700;color:${r.actual_profit >= 0 ? '#15803D' : '#B91C1C'};">Rs. ${Number(r.actual_profit).toFixed(2)}</td>
+      <td>${Number(r.margin_pct).toFixed(2)}%</td>
+    </tr>`).join('');
+
+  document.getElementById('tblRepPeriods').innerHTML = periods.map(r => `
+    <tr>
+      <td><b>${r.period}</b></td><td>${r.bill_count}</td>
+      <td>Rs. ${Number(r.net_revenue).toFixed(2)}</td>
+      <td>Rs. ${Number(r.total_cost).toFixed(2)}</td>
+      <td style="font-weight:700;color:${r.actual_profit >= 0 ? '#15803D' : '#B91C1C'};">Rs. ${Number(r.actual_profit).toFixed(2)}</td>
+      <td>${Number(r.margin_pct).toFixed(2)}%</td>
+    </tr>`).join('');
+
+  const trend = reports.profit_trend || [];
+  if (typeof Chart !== 'undefined' && document.getElementById('repProfitChart')) {
+    if (repProfitChartObj) repProfitChartObj.destroy();
+    const ctx = document.getElementById('repProfitChart').getContext('2d');
+    repProfitChartObj = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels: trend.map(t => t.label),
+        datasets: [
+          { label: 'Net Revenue (Rs.)', data: trend.map(t => t.revenue), backgroundColor: '#2563EB', borderRadius: 6 },
+          { label: 'Actual Profit (Rs.)', data: trend.map(t => t.profit), backgroundColor: '#10B981', borderRadius: 6 },
+        ]
+      },
+      options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+    });
+  }
+}
+
+async function saveSettings() {
+  await api('/api/settings', { method: 'PUT', body: JSON.stringify({
+    store_name: document.getElementById('setStoreName').value,
+    tagline: document.getElementById('setTagline').value,
+    phone: document.getElementById('setPhone').value,
+    gstin: document.getElementById('setGstin').value,
+    printer_type: document.getElementById('setPrinterType').value,
+    paper_size: document.getElementById('setPaperSize').value,
+    invoice_layout: document.getElementById('setLayout').value,
+    address: document.getElementById('setAddress').value,
+    invoice_footer: document.getElementById('setFooter').value,
+    show_udhaar_history: document.getElementById('setShowUdhaarHistory').checked,
+    udhaar_history_limit: Math.max(1, Math.min(20, parseInt(document.getElementById('setUdhaarHistoryLimit').value || '3', 10))),
+    gst_enabled: document.getElementById('setGstEnabled').checked,
+    default_printer_name: document.getElementById('setDefaultPrinter')?.value || null,
+  })});
+  await refreshAll();
+  alert('Store settings saved!');
+}
+
+function openMaxTable(tbl) {
+  const card = tbl.closest('.card');
+  const titleEl = card ? card.querySelector('strong') : null;
+  document.getElementById('maxTblTitle').textContent = titleEl ? titleEl.textContent : 'Maximized Table View';
+  const wrap = document.getElementById('maxTblWrap');
+  const clone = tbl.cloneNode(true);
+  clone.style.width = '100%';
+  wrap.innerHTML = '';
+  wrap.appendChild(clone);
+  document.getElementById('maxTblFilter').value = '';
+  document.getElementById('tableMaxModal').style.display = 'flex';
+}
+
+function filterMaxTable() {
+  const q = (document.getElementById('maxTblFilter').value || '').trim().toLowerCase();
+  const rows = document.querySelectorAll('#maxTblWrap tbody tr');
+  rows.forEach(tr => {
+    tr.style.display = (!q || tr.innerText.toLowerCase().includes(q)) ? '' : 'none';
+  });
+}
+
+function makeTablesSortable() {
+  document.querySelectorAll('table').forEach(tbl => {
+    if (!tbl.dataset.maxBtnBound && !tbl.closest('#tableMaxModal')) {
+      tbl.dataset.maxBtnBound = '1';
+      const bar = document.createElement('div');
+      bar.style.cssText = 'display:flex; justify-content:flex-end; margin-bottom:6px;';
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'btn btn-sm';
+      btn.textContent = '⤢';
+      btn.title = 'Maximize table (full-screen view & filter)';
+      btn.style.cssText = 'padding:3px 9px; font-size:0.95rem; line-height:1.1;';
+      btn.onclick = () => openMaxTable(tbl);
+      bar.appendChild(btn);
+      tbl.parentNode.insertBefore(bar, tbl);
+    }
+    const headers = tbl.querySelectorAll('thead th');
+    headers.forEach((th, colIdx) => {
+      if (th.dataset.sortBound) return;
+      th.dataset.sortBound = '1';
+      th.title = 'Click to sort';
+      th.addEventListener('click', () => {
+        const tbody = tbl.querySelector('tbody');
+        if (!tbody) return;
+        const asc = th.dataset.sortDir !== 'asc';
+        th.dataset.sortDir = asc ? 'asc' : 'desc';
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        rows.sort((a, b) => {
+          const av = (a.children[colIdx]?.innerText || '').replace(/^Rs\.\s*/i, '').trim();
+          const bv = (b.children[colIdx]?.innerText || '').replace(/^Rs\.\s*/i, '').trim();
+          const an = parseFloat(av), bn = parseFloat(bv);
+          if (!isNaN(an) && !isNaN(bn) && /^\d/.test(av) && /^\d/.test(bv)) {
+            return asc ? an - bn : bn - an;
+          }
+          return asc ? av.localeCompare(bv) : bv.localeCompare(av);
+        });
+        rows.forEach(r => tbody.appendChild(r));
+      });
+    });
+  });
+}
+
+let exportCtx = { tbodyId: '', title: '', skipCols: [] };
+
+function openExportModal(tbodyId, title, skipCols = []) {
+  exportCtx = { tbodyId, title, skipCols: Array.isArray(skipCols) ? skipCols : [] };
+  document.getElementById('expTitle').textContent = 'Export: ' + title;
+  document.getElementById('expFilter').value = '';
+  document.getElementById('expDateFrom').value = '';
+  document.getElementById('expDateTo').value = '';
+  document.getElementById('expMin').value = '';
+  document.getElementById('expMax').value = '';
+  const tbody = document.getElementById(tbodyId);
+  const ths = Array.from(tbody.closest('table').querySelectorAll('thead th'));
+  const cols = ths.map((_, i) => i).filter(i => !exportCtx.skipCols.includes(i));
+  document.getElementById('expCol').innerHTML =
+    '<option value="-1">All Columns</option>' +
+    cols.map((c, idx) => `<option value="${idx}">${ths[c].innerText.trim()}</option>`).join('');
+  document.getElementById('exportModal').style.display = 'flex';
+  updateExportCount();
+}
+
+function collectExportData() {
+  const tbody = document.getElementById(exportCtx.tbodyId);
+  const tbl = tbody.closest('table');
+  const ths = Array.from(tbl.querySelectorAll('thead th'));
+  const cols = ths.map((_, i) => i).filter(i => !exportCtx.skipCols.includes(i));
+  const headers = cols.map(i => ths[i].innerText.trim());
+  const colPos = parseInt(document.getElementById('expCol').value || '-1', 10);
+  const q = document.getElementById('expFilter').value.trim().toLowerCase();
+  const dFrom = document.getElementById('expDateFrom').value;
+  const dTo = document.getElementById('expDateTo').value;
+  const minRaw = document.getElementById('expMin').value.trim();
+  const maxRaw = document.getElementById('expMax').value.trim();
+  const minVal = minRaw !== '' ? parseFloat(minRaw) : null;
+  const maxVal = maxRaw !== '' ? parseFloat(maxRaw) : null;
+  const dateIdx = headers.findIndex(h => /date|time/i.test(h));
+
+  const rows = [];
+  Array.from(tbody.querySelectorAll('tr')).forEach(tr => {
+    const vals = cols.map(i => {
+      const td = tr.children[i];
+      if (!td) return '';
+      const inp = td.querySelector('input');
+      return inp ? inp.value : td.innerText.trim();
+    });
+    if (q) {
+      const target = colPos >= 0 ? (vals[colPos] || '').toLowerCase() : vals.join(' ').toLowerCase();
+      if (!target.includes(q)) return;
+    }
+    if ((minVal !== null || maxVal !== null) && colPos >= 0) {
+      const m = (vals[colPos] || '').replace(/,/g, '').match(/[-+]?\d+(?:\.\d+)?/);
+      if (!m) return;
+      const num = parseFloat(m[0]);
+      if (minVal !== null && num < minVal) return;
+      if (maxVal !== null && num > maxVal) return;
+    }
+    if ((dFrom || dTo) && dateIdx >= 0) {
+      const dm = (vals[dateIdx] || '').match(/\d{4}-\d{2}-\d{2}/);
+      if (!dm) return;
+      if (dFrom && dm[0] < dFrom) return;
+      if (dTo && dm[0] > dTo) return;
+    }
+    rows.push(vals);
+  });
+  return { headers, rows };
+}
+
+function updateExportCount() {
+  const tbody = document.getElementById(exportCtx.tbodyId);
+  const total = tbody ? tbody.querySelectorAll('tr').length : 0;
+  const { rows } = collectExportData();
+  document.getElementById('expCount').textContent = `Ready to export ${rows.length} of ${total} rows`;
+}
+
+function runTableExport() {
+  const { headers, rows } = collectExportData();
+  if (!rows.length) return alert('No rows match the current filter.');
+  const fmt = document.getElementById('expFormat').value;
+  const slug = exportCtx.title.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+  if (fmt === 'csv' || typeof XLSX === 'undefined') {
+    const csvLines = [headers, ...rows].map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${slug}.csv`; a.click();
+  } else {
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    XLSX.utils.book_append_sheet(wb, ws, exportCtx.title.slice(0, 31));
+    XLSX.writeFile(wb, `${slug}.xlsx`);
+  }
+  document.getElementById('exportModal').style.display = 'none';
+}
+
+let lastSeenChangeId = 0;
+makeTablesSortable();
+loadI18n();
+refreshAll();
+
+setInterval(async () => {
+  try {
+    const scOpen = document.getElementById('scannerModal')?.style.display === 'flex';
+    const expOpen = document.getElementById('exportModal')?.style.display === 'flex';
+    const maxOpen = document.getElementById('tableMaxModal')?.style.display === 'flex';
+    if (scOpen || expOpen || maxOpen) return;
+    const st = await api('/api/sync-state');
+    if (st && typeof st.latest_change_id === 'number' && st.latest_change_id > lastSeenChangeId) {
+      lastSeenChangeId = st.latest_change_id;
+      await refreshAll();
+    }
+  } catch (_) {}
+}, 4000);
+</script>
+</body>
+</html>

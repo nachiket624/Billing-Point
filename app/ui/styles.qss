@@ -1,0 +1,510 @@
+/* Billing Point - Modern Retail POS UI/UX Theme */
+
+QMainWindow, QWidget#centralwidget {
+    background-color: #F1F5F9;
+    color: #0F172A;
+    font-family: "Segoe UI", "Inter", sans-serif;
+    font-size: 10pt;
+}
+
+QLabel {
+    color: #334155;
+    font-weight: 600;
+}
+
+/* Left Sidebar Navigation Rail */
+QFrame#frameSidebar {
+    background-color: #0F172A;
+    border-right: 1px solid #1E293B;
+}
+
+QLabel#lblBrandTitle {
+    color: #FFFFFF;
+    font-size: 15pt;
+    font-weight: 700;
+    padding: 4px 0px;
+}
+
+QLabel#lblBrandSub {
+    color: #94A3B8;
+    font-size: 8.5pt;
+}
+
+QListWidget#navList {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    color: #CBD5E1;
+    font-size: 10.5pt;
+    font-weight: 600;
+}
+
+QListWidget#navList::item {
+    padding: 9px 14px;
+    margin: 2px 2px;
+    border-radius: 8px;
+}
+
+QPushButton#btnToggleSidebar {
+    background-color: #1E293B;
+    color: #E2E8F0;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11pt;
+}
+
+QPushButton#btnToggleSidebar:hover {
+    background-color: #334155;
+    color: #FFFFFF;
+}
+
+QListWidget#navList::item:hover {
+    background-color: #1E293B;
+    color: #FFFFFF;
+}
+
+QListWidget#navList::item:selected {
+    background-color: #2563EB;
+    color: #FFFFFF;
+}
+
+QLabel#lblHeaderBadge {
+    background-color: #1E293B;
+    color: #38BDF8;
+    border: 1px solid #334155;
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 9pt;
+    font-weight: 600;
+}
+
+/* Page Header */
+QLabel#lblPageTitle {
+    color: #0F172A;
+    font-size: 16pt;
+    font-weight: 700;
+}
+
+QLabel#lblPageSub {
+    color: #64748B;
+    font-size: 9.5pt;
+}
+
+/* White Surface Cards */
+QFrame#cardPosSearch,
+QFrame#cardPosCart,
+QFrame#cardPosCheckout,
+QFrame#cardInvForm,
+QFrame#cardInvTable,
+QFrame#cardPurchForm,
+QFrame#cardPurchTable,
+QFrame#cardSupPayHistory,
+QFrame#cardRetForm,
+QFrame#cardRetTable,
+QFrame#cardCustForm,
+QFrame#cardCustTable,
+QFrame#cardUdhaarHistory,
+QFrame#cardChangeFilter,
+QFrame#cardChangeTable,
+QFrame#cardReportBody,
+QFrame#cardDashInvoices,
+QFrame#cardDashLowStock,
+QFrame#cardDashChanges,
+QFrame#cardDashChart,
+QFrame#cardSettingsProfile,
+QFrame#cardSettingsPrint {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-radius: 12px;
+}
+
+QLabel#lblSecStoreTitle,
+QLabel#lblSecPrintTitle {
+    color: #0F172A;
+    font-size: 12pt;
+    font-weight: 700;
+}
+
+QLabel#lblSecStoreSub,
+QLabel#lblSecPrintSub {
+    color: #64748B;
+    font-size: 9pt;
+    font-weight: 400;
+}
+
+/* KPI Metric Cards */
+QFrame#kpiSales,
+QFrame#kpiCash,
+QFrame#kpiProfit,
+QFrame#kpiGst,
+QFrame#dashKpiSales,
+QFrame#dashKpiCash,
+QFrame#dashKpiUdhaar,
+QFrame#dashKpiLowStock {
+    background-color: #FFFFFF;
+    border: 1px solid #E2E8F0;
+    border-left: 4px solid #2563EB;
+    border-radius: 10px;
+}
+
+QFrame#kpiCash,
+QFrame#dashKpiCash {
+    border-left-color: #10B981;
+}
+
+QFrame#kpiProfit,
+QFrame#dashKpiUdhaar {
+    border-left-color: #8B5CF6;
+}
+
+QFrame#kpiGst,
+QFrame#dashKpiLowStock {
+    border-left-color: #F59E0B;
+}
+
+QLabel#lblKpiTitle {
+    color: #64748B;
+    font-size: 9pt;
+    font-weight: 600;
+}
+
+QLabel#lblKpiSalesVal,
+QLabel#lblKpiCashVal,
+QLabel#lblKpiProfitVal,
+QLabel#lblKpiGstVal,
+QLabel#lblDashSalesVal,
+QLabel#lblDashCashVal,
+QLabel#lblDashUdhaarVal,
+QLabel#lblDashLowStockVal {
+    color: #0F172A;
+    font-size: 16pt;
+    font-weight: 700;
+}
+
+/* Section Labels inside Cards */
+QLabel#lblSectionCheckout,
+QLabel#lblSectionPay,
+QLabel#lblSectionInv,
+QLabel#lblSectionPurch {
+    color: #334155;
+    font-size: 10pt;
+    font-weight: 700;
+}
+
+/* Inputs & Dropdowns */
+QLineEdit, QComboBox, QDoubleSpinBox, QSpinBox, QPlainTextEdit {
+    background-color: #F8FAFC;
+    color: #0F172A;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 7px 11px;
+    min-height: 22px;
+    selection-background-color: #DBEAFE;
+    selection-color: #1E3A8A;
+}
+
+QLineEdit:focus, QComboBox:focus, QDoubleSpinBox:focus, QSpinBox:focus, QPlainTextEdit:focus {
+    border: 1.5px solid #2563EB;
+    background-color: #FFFFFF;
+}
+
+/* Highlighted Search Inputs for Immediate Discoverability */
+QLineEdit#txtPosSearch,
+QLineEdit#txtPosCustSearch,
+QLineEdit#txtCustSettleSearch,
+QLineEdit#txtCustTableSearch,
+QLineEdit#txtUdhaarHistSearch,
+QLineEdit#txtSupPaySearch,
+QLineEdit#txtChangeDocSearch {
+    background-color: #F8FAFC;
+    border: 1.5px solid #93C5FD;
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 10pt;
+}
+
+QLineEdit#txtPosSearch:hover,
+QLineEdit#txtPosCustSearch:hover,
+QLineEdit#txtCustSettleSearch:hover,
+QLineEdit#txtCustTableSearch:hover,
+QLineEdit#txtUdhaarHistSearch:hover,
+QLineEdit#txtSupPaySearch:hover,
+QLineEdit#txtChangeDocSearch:hover {
+    border-color: #3B82F6;
+    background-color: #FFFFFF;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 24px;
+}
+
+QDoubleSpinBox::up-button,
+QDoubleSpinBox::down-button,
+QSpinBox::up-button,
+QSpinBox::down-button {
+    width: 0px;
+    border: none;
+}
+
+QComboBox QAbstractItemView,
+QListView {
+    background-color: #FFFFFF;
+    color: #0F172A;
+    selection-background-color: #DBEAFE;
+    selection-color: #1E3A8A;
+    border: 1px solid #CBD5E1;
+}
+
+/* Buttons */
+QPushButton {
+    background-color: #F1F5F9;
+    color: #1E293B;
+    border: 1px solid #CBD5E1;
+    border-radius: 8px;
+    padding: 8px 14px;
+    min-height: 22px;
+    font-weight: 600;
+}
+
+QPushButton:hover {
+    background-color: #E2E8F0;
+}
+
+QPushButton:pressed {
+    background-color: #CBD5E1;
+}
+
+/* Primary Blue Buttons */
+QPushButton#btnPosAddItem,
+QPushButton#btnAddVariant,
+QPushButton#btnRecordPurchase,
+QPushButton#btnProcessReturn,
+QPushButton#btnAddCustomer,
+QPushButton#btnRefreshReports,
+QPushButton#btnExportContext,
+QPushButton#btnDashNewBill,
+QPushButton#btnSaveSettings {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: none;
+}
+
+QPushButton#btnPosAddItem:hover,
+QPushButton#btnAddVariant:hover,
+QPushButton#btnRecordPurchase:hover,
+QPushButton#btnProcessReturn:hover,
+QPushButton#btnAddCustomer:hover,
+QPushButton#btnRefreshReports:hover,
+QPushButton#btnExportContext:hover,
+QPushButton#btnDashNewBill:hover,
+QPushButton#btnSaveSettings:hover {
+    background-color: #1D4ED8;
+}
+
+/* Checkout Hero Button */
+QPushButton#btnPosCheckout {
+    background-color: #10B981;
+    color: #FFFFFF;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 18px;
+    min-height: 26px;
+    font-size: 11.5pt;
+    font-weight: 700;
+}
+
+QPushButton#btnPosCheckout:hover {
+    background-color: #059669;
+}
+
+/* WhatsApp Button */
+QPushButton#btnPosWhatsApp {
+    background-color: #22C55E;
+    color: #FFFFFF;
+    border: none;
+}
+
+QPushButton#btnPosWhatsApp:hover {
+    background-color: #16A34A;
+}
+
+/* Subtle Danger Button */
+QPushButton#btnPosClear,
+QPushButton#btnPosRemoveItem {
+    background-color: #FEF2F2;
+    color: #DC2626;
+    border: 1px solid #FECACA;
+}
+
+QPushButton#btnPosClear:hover,
+QPushButton#btnPosRemoveItem:hover {
+    background-color: #FEE2E2;
+}
+
+/* Segmented Toggle Buttons */
+QPushButton#btnSegNewBill[active="true"],
+QPushButton#btnSegEditBill[active="true"],
+QPushButton#btnSegAddCust[active="true"],
+QPushButton#btnSegSettleUdhaar[active="true"],
+QPushButton#btnSegNewPurch[active="true"],
+QPushButton#btnSegPaySup[active="true"],
+QPushButton#btnSegRetSingle[active="true"],
+QPushButton#btnSegRetMulti[active="true"] {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: none;
+}
+
+QPushButton#btnTableEdit {
+    background-color: #EFF6FF;
+    color: #2563EB;
+    border: 1px solid #BFDBFE;
+    border-radius: 6px;
+    padding: 2px 10px;
+    min-height: 18px;
+    font-size: 8.5pt;
+}
+
+QPushButton#btnTableEdit:hover {
+    background-color: #DBEAFE;
+}
+
+/* Grand Total Hero Box */
+QLabel#lblPosGrandTotal {
+    color: #0F172A;
+    font-size: 15pt;
+    font-weight: 700;
+    background-color: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    border-radius: 10px;
+    padding: 12px 14px;
+}
+
+QLabel#lblPosUdhaarPreview {
+    color: #64748B;
+    font-size: 9.5pt;
+    font-weight: 600;
+}
+
+/* Low Stock Banner */
+QLabel#lblLowStockAlert {
+    background-color: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-weight: 600;
+}
+
+/* Modern Tables */
+QTableWidget {
+    background-color: #FFFFFF;
+    alternate-background-color: #F8FAFC;
+    color: #0F172A;
+    border: none;
+    border-radius: 8px;
+    gridline-color: #F1F5F9;
+    selection-background-color: #DBEAFE;
+    selection-color: #1E3A8A;
+}
+
+QTableWidget::item {
+    color: #0F172A;
+    padding: 4px 8px;
+}
+
+QTableWidget::item:selected {
+    background-color: #DBEAFE;
+    color: #1E3A8A;
+}
+
+QCheckBox {
+    color: #0F172A;
+    font-weight: 600;
+    spacing: 8px;
+}
+
+QCheckBox::indicator,
+QTableWidget::indicator {
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid #64748B;
+    border-radius: 4px;
+    background-color: #FFFFFF;
+}
+
+QCheckBox::indicator:hover,
+QTableWidget::indicator:hover {
+    border-color: #2563EB;
+}
+
+QCheckBox::indicator:checked,
+QTableWidget::indicator:checked {
+    background-color: #2563EB;
+    border-color: #2563EB;
+}
+
+QHeaderView::section {
+    background-color: #F8FAFC;
+    color: #475569;
+    font-weight: 700;
+    font-size: 9pt;
+    padding: 9px 8px;
+    border: none;
+    border-bottom: 1px solid #E2E8F0;
+}
+
+QStatusBar {
+    background-color: #FFFFFF;
+    color: #64748B;
+    border-top: 1px solid #E2E8F0;
+}
+
+/* Dialogs, Message Boxes & Previews (ensure crisp light contrast on Windows Dark Mode) */
+QDialog,
+QMessageBox,
+QInputDialog,
+QFileDialog,
+QPrintPreviewDialog {
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-family: "Segoe UI", "Inter", sans-serif;
+    font-size: 10pt;
+}
+
+QDialog QLabel,
+QMessageBox QLabel,
+QInputDialog QLabel {
+    color: #0F172A;
+    background-color: transparent;
+    font-weight: 500;
+}
+
+QMessageBox QPushButton,
+QDialogButtonBox QPushButton {
+    background-color: #2563EB;
+    color: #FFFFFF;
+    border: 1px solid #1D4ED8;
+    border-radius: 6px;
+    padding: 6px 18px;
+    min-width: 74px;
+    font-weight: 600;
+}
+
+QMessageBox QPushButton:hover,
+QDialogButtonBox QPushButton:hover {
+    background-color: #1D4ED8;
+}
+
+QToolTip {
+    background-color: #0F172A;
+    color: #FFFFFF;
+    border: 1px solid #334155;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-family: "Segoe UI", "Inter", sans-serif;
+    font-size: 9pt;
+    font-weight: 500;
+}

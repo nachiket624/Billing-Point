@@ -1,0 +1,175 @@
+"""Seed realistic Clothing & Textile POS sample data into the configured database."""
+
+from __future__ import annotations
+
+from datetime import date, timedelta
+from decimal import Decimal
+
+from sqlalchemy import select
+
+from app.database import init_db, session_scope
+from app.models import Customer, Invoice
+from app.services.billing_service import (
+    BillingService,
+    PosLineInput,
+    PurchaseLineInput,
+)
+from app.services.change_tracker import sync_context_document
+
+
+def seed_demo_data() -> None:
+    """Idempotently populate Clothing & Textile products, customers, bills, purchases, and returns."""
+    init_db()
+    with session_scope() as session:
+        svc = BillingService(session, actor="demo-seed")
+
+        # 1. Ensure rich clothing catalog & variants
+        variants = {v.barcode: v for v in svc.search_variants("")}
+        demo_catalog = [
+            ("SAR-KAN-01", "Kanjeevaram Silk Saree", "Saree", "Nalli", "Pure Silk", "PCS", "5.00", "8901001001", "Free", "Maroon Gold", "3200.00", "4500.00", "12.00", "3.00"),
+            ("SHRT-LIN-02", "Linen Formal Shirt", "Shirt", "Raymond", "Linen", "PCS", "12.00", "8901002001", "M", "White", "750.00", "1299.00", "18.00", "5.00"),
+            ("SHRT-LIN-02", "Linen Formal Shirt", "Shirt", "Raymond", "Linen", "PCS", "12.00", "8901002002", "L", "Sky Blue", "750.00", "1299.00", "14.00", "5.00"),
+            ("JEAN-DEN-03", "Slim Fit Denim Jeans", "Jeans", "Levis", "Cotton Denim", "PCS", "12.00", "8901003001", "32", "Indigo", "1100.00", "1899.00", "15.00", "4.00"),
+            ("FAB-COT-04", "Printed Cotton Suit Fabric", "Fabric", "FabIndia", "Cotton", "METRE", "5.00", "8901004001", "44-inch", "Mustard Floral", "180.00", "320.00", "50.00", "10.00"),
+            ("KUR-CHI-05", "Chikankari Kurta Set", "Suit", "Biba", "Georgette", "PCS", "5.00", "8901005001", "M", "Peach", "1100.00", "1950.00", "12.00", "3.00"),
+            ("KUR-CHI-05", "Chikankari Kurta Set", "Suit", "Biba", "Georgette", "PCS", "5.00", "8901005002", "L", "Mint", "1100.00", "1950.00", "8.00", "3.00"),
+            ("KID-ETH-06", "Kids Festive Kurta", "Kids Wear", "Manyavar", "Cotton Silk", "PCS", "12.00", "8901006001", "6-7Y", "Royal Blue", "650.00", "1199.00", "16.00", "4.00"),
+            ("SAR-BAN-07", "Banarasi Organza Saree", "Saree", "Kalanjali", "Organza Silk", "PCS", "5.00", "8901007001", "Free", "Emerald Green", "2400.00", "3650.00", "9.00", "3.00"),
+            ("FAB-VEL-08", "Embroidered Velvet Fabric", "Fabric", "Raymond", "Velvet", "METRE", "5.00", "8901008001", "54-inch", "Wine", "350.00", "620.00", "28.00", "8.00"),
+        ]
+        for sku, name, cat, brand, fabric, unit, gst, bc, size, col, cost, price, stock, min_s in demo_catalog:
+            if bc not in variants:
+                variants[bc] = svc.create_product_with_variant(
+                    sku=sku,
+                    name=name,
+                    category=cat,
+                    brand=brand,
+                    fabric=fabric,
+                    unit_type=unit,
+                    gst_rate=Decimal(gst),
+                    barcode=bc,
+                    size=size,
+                    colour=col,
+                    purchase_price=Decimal(cost),
+                    selling_price=Decimal(price),
+                    stock_qty=Decimal(stock),
+                    min_stock_level=Decimal(min_s),
+                )
+
+        # 2. Ensure sample customers
+        existing_phones = {c.phone: c for c in svc.list_customers()}
+        demo_customers = [
+            ("Priya Sharma", "9876543210", None),
+            ("Rohan Textiles", "9820012345", "24AAACR1234F1Z5"),
+            ("Ananya Patel", "9898011223", None),
+            ("Vikram Singh", "9765432109", None),
+            ("Meera Boutique", "9811223344", "07AAACM4433B1Z9"),
+        ]
+        for cname, phone, gstin in demo_customers:
+            if phone not in existing_phones:
+                existing_phones[phone] = svc.create_customer(
+                    name=cname, phone=phone, gstin=gstin
+                )
+
+        # 3. Ensure multi-day sample invoices for 7-day Sales Trend Chart
+        existing_inv_nos = set(session.scalars(select(Invoice.invoice_number)))
+        today = date.today()
+        sample_bills = [
+            (
+                "INV-DEMO-001",
+                existing_phones["9876543210"].id,
+                today - timedelta(days=5),
+                [PosLineInput(variant_id=variants["8901007001"].id, quantity=Decimal("1.00"))],
+                Decimal("0.00"),
+                Decimal("3832.50"),
+                Decimal("0.00"),
+                Decimal("0.00"),
+            ),
+            (
+                "INV-DEMO-002",
+                existing_phones["9765432109"].id,
+                today - timedelta(days=4),
+                [
+                    PosLineInput(variant_id=variants["8901002001"].id, quantity=Decimal("2.00")),
+                    PosLineInput(variant_id=variants["8901003001"].id, quantity=Decimal("1.00")),
+                ],
+                Decimal("100.00"),
+                Decimal("2000.00"),
+                Decimal("2936.64"),
+                Decimal("0.00"),
+            ),
+            (
+                "INV-DEMO-003",
+                existing_phones["9811223344"].id,
+                today - timedelta(days=3),
+                [
+                    PosLineInput(variant_id=variants["8901008001"].id, quantity=Decimal("6.00")),
+                    PosLineInput(variant_id=variants["8901004001"].id, quantity=Decimal("5.00")),
+                ],
+                Decimal("0.00"),
+                Decimal("0.00"),
+                Decimal("0.00"),
+                Decimal("5586.00"),
+            ),
+            (
+                "INV-DEMO-004",
+                existing_phones["9898011223"].id,
+                today - timedelta(days=2),
+                [
+                    PosLineInput(variant_id=variants["8901005001"].id, quantity=Decimal("2.00")),
+                    PosLineInput(variant_id=variants["8901006001"].id, quantity=Decimal("1.00")),
+                ],
+                Decimal("0.00"),
+                Decimal("2500.00"),
+                Decimal("2937.88"),
+                Decimal("0.00"),
+            ),
+            (
+                "INV-DEMO-005",
+                existing_phones["9820012345"].id,
+                today - timedelta(days=1),
+                [PosLineInput(variant_id=variants["8901001001"].id, quantity=Decimal("1.00"))],
+                Decimal("0.00"),
+                Decimal("1725.00"),
+                Decimal("3000.00"),
+                Decimal("0.00"),
+            ),
+            (
+                "INV-DEMO-006",
+                existing_phones["9765432109"].id,
+                today,
+                [
+                    PosLineInput(variant_id=variants["8901003001"].id, quantity=Decimal("2.00")),
+                    PosLineInput(variant_id=variants["8901005002"].id, quantity=Decimal("1.00")),
+                ],
+                Decimal("150.00"),
+                Decimal("3000.00"),
+                Decimal("2500.00"),
+                Decimal("0.00"),
+            ),
+        ]
+
+        created_count = 0
+        for inv_no, cust_id, inv_date, lines, disc, cash, upi, card in sample_bills:
+            if inv_no not in existing_inv_nos:
+                svc.create_pos_invoice(
+                    invoice_number=inv_no,
+                    customer_id=cust_id,
+                    lines=lines,
+                    bill_discount=disc,
+                    paid_cash=cash,
+                    paid_upi=upi,
+                    paid_card=card,
+                    issue_date=inv_date,
+                )
+                created_count += 1
+
+        sync_context_document(session)
+        print(
+            f"Seeded {created_count} new multi-day invoices, "
+            f"{len(variants)} total variants, {len(existing_phones)} customers!"
+        )
+
+
+if __name__ == "__main__":
+    seed_demo_data()

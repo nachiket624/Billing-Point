@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>InvoiceDialog</class>
+ <widget class="QDialog" name="InvoiceDialog">
+  <property name="geometry">
+   <rect>
+    <x>0</x>
+    <y>0</y>
+    <width>800</width>
+    <height>600</height>
+   </rect>
+  </property>
+  <property name="windowTitle">
+   <string>Invoice Editor</string>
+  </property>
+  <layout class="QVBoxLayout" name="verticalLayout_dialog">
+   <item>
+    <layout class="QGridLayout" name="gridLayout_header">
+     <item row="0" column="0"><widget class="QLabel" name="lblInvNo"><property name="text"><string>Invoice #</string></property></widget></item>
+     <item row="0" column="1"><widget class="QLineEdit" name="txtInvoiceNumber"/></item>
+     <item row="0" column="2"><widget class="QLabel" name="lblCustomer"><property name="text"><string>Customer</string></property></widget></item>
+     <item row="0" column="3"><widget class="QComboBox" name="cmbCustomer"/></item>
+     <item row="1" column="0"><widget class="QLabel" name="lblStatus"><property name="text"><string>Status</string></property></widget></item>
+     <item row="1" column="1">
+      <widget class="QComboBox" name="cmbStatus">
+       <item><property name="text"><string>DRAFT</string></property></item>
+       <item><property name="text"><string>ISSUED</string></property></item>
+       <item><property name="text"><string>PAID</string></property></item>
+       <item><property name="text"><string>CANCELLED</string></property></item>
+      </widget>
+     </item>
+     <item row="1" column="2"><widget class="QLabel" name="lblIssueDate"><property name="text"><string>Issue Date</string></property></widget></item>
+     <item row="1" column="3"><widget class="QDateEdit" name="dateIssue"><property name="calendarPopup"><bool>true</bool></property></widget></item>
+     <item row="2" column="0"><widget class="QLabel" name="lblDueDate"><property name="text"><string>Due Date</string></property></widget></item>
+     <item row="2" column="1"><widget class="QDateEdit" name="dateDue"><property name="calendarPopup"><bool>true</bool></property></widget></item>
+     <item row="2" column="2"><widget class="QLabel" name="lblNotes"><property name="text"><string>Notes</string></property></widget></item>
+     <item row="2" column="3"><widget class="QLineEdit" name="txtNotes"/></item>
+    </layout>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayout_addItem">
+     <item>
+      <widget class="QComboBox" name="cmbProduct"/>
+     </item>
+     <item>
+      <widget class="QDoubleSpinBox" name="spnQty">
+       <property name="prefix"><string>Qty: </string></property>
+       <property name="minimum"><double>0.01</double></property>
+       <property name="maximum"><double>99999.00</double></property>
+       <property name="value"><double>1.00</double></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnAddItem">
+       <property name="text"><string>Add Line Item</string></property>
+      </widget>
+     </item>
+     <item>
+      <widget class="QPushButton" name="btnRemoveItem">
+       <property name="text"><string>Remove Selected</string></property>
+      </widget>
+     </item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QTableWidget" name="tblItems">
+     <property name="selectionBehavior"><enum>QAbstractItemView::SelectRows</enum></property>
+     <property name="selectionMode"><enum>QAbstractItemView::SingleSelection</enum></property>
+     <property name="editTriggers"><enum>QAbstractItemView::NoEditTriggers</enum></property>
+     <column><property name="text"><string>Product ID</string></property></column>
+     <column><property name="text"><string>Description</string></property></column>
+     <column><property name="text"><string>Qty</string></property></column>
+     <column><property name="text"><string>Unit Price</string></property></column>
+     <column><property name="text"><string>Tax %</string></property></column>
+     <column><property name="text"><string>Line Total</string></property></column>
+    </widget>
+   </item>
+   <item>
+    <layout class="QHBoxLayout" name="horizontalLayout_totals">
+     <item><widget class="QLabel" name="lblSubtotal"><property name="text"><string>Subtotal: $0.00</string></property></widget></item>
+     <item><widget class="QLabel" name="lblTaxTotal"><property name="text"><string>Tax: $0.00</string></property></widget></item>
+     <item>
+      <widget class="QDoubleSpinBox" name="spnDiscount">
+       <property name="prefix"><string>Discount: $ </string></property>
+       <property name="maximum"><double>999999.99</double></property>
+      </widget>
+     </item>
+     <item><widget class="QLabel" name="lblGrandTotal"><property name="text"><string>Grand Total: $0.00</string></property></widget></item>
+    </layout>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="orientation"><enum>Qt::Horizontal</enum></property>
+     <property name="standardButtons"><set>QDialogButtonBox::Cancel|QDialogButtonBox::Save</set></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>accepted()</signal>
+   <receiver>InvoiceDialog</receiver>
+   <slot>accept()</slot>
+  </connection>
+  <connection>
+   <sender>buttonBox</sender>
+   <signal>rejected()</signal>
+   <receiver>InvoiceDialog</receiver>
+   <slot>reject()</slot>
+  </connection>
+ </connections>
+</ui>

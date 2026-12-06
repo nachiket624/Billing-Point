@@ -1292,6 +1292,43 @@
          </widget>
         </item>
         <item>
+         <widget class="QFrame" name="cardSettingsDb">
+          <layout class="QVBoxLayout" name="verticalLayout_setDb">
+           <property name="spacing"><number>10</number></property>
+           <property name="leftMargin"><number>18</number></property>
+           <property name="topMargin"><number>16</number></property>
+           <property name="rightMargin"><number>18</number></property>
+           <property name="bottomMargin"><number>16</number></property>
+           <item><widget class="QLabel" name="lblSecDbTitle"><property name="text"><string>Database Configuration</string></property></widget></item>
+           <item><widget class="QLabel" name="lblSecDbSub"><property name="text"><string>Configure MySQL or offline SQLite database credentials. Saved to .env and applied immediately.</string></property></widget></item>
+           <item>
+            <layout class="QGridLayout" name="gridLayout_dbSettings">
+             <property name="spacing"><number>10</number></property>
+             <item row="0" column="0"><widget class="QLabel" name="lblSetDbType"><property name="text"><string>Database Type</string></property></widget></item>
+             <item row="0" column="1">
+              <widget class="QComboBox" name="cmbSetDbType">
+               <item><property name="text"><string>MySQL</string></property></item>
+               <item><property name="text"><string>SQLite</string></property></item>
+              </widget>
+             </item>
+             <item row="0" column="2"><widget class="QLabel" name="lblSetDbHost"><property name="text"><string>Host / SQLite File</string></property></widget></item>
+             <item row="0" column="3"><widget class="QLineEdit" name="txtSetDbHost"><property name="placeholderText"><string>127.0.0.1</string></property></widget></item>
+             <item row="1" column="0"><widget class="QLabel" name="lblSetDbPort"><property name="text"><string>Port</string></property></widget></item>
+             <item row="1" column="1"><widget class="QLineEdit" name="txtSetDbPort"><property name="placeholderText"><string>3306</string></property></widget></item>
+             <item row="1" column="2"><widget class="QLabel" name="lblSetDbName"><property name="text"><string>Database Name</string></property></widget></item>
+             <item row="1" column="3"><widget class="QLineEdit" name="txtSetDbName"><property name="placeholderText"><string>billing_point</string></property></widget></item>
+             <item row="2" column="0"><widget class="QLabel" name="lblSetDbUser"><property name="text"><string>Username</string></property></widget></item>
+             <item row="2" column="1"><widget class="QLineEdit" name="txtSetDbUser"><property name="placeholderText"><string>billing_user</string></property></widget></item>
+             <item row="2" column="2"><widget class="QLabel" name="lblSetDbPassword"><property name="text"><string>Password</string></property></widget></item>
+             <item row="2" column="3"><widget class="QLineEdit" name="txtSetDbPassword"><property name="echoMode"><enum>QLineEdit::Password</enum></property><property name="placeholderText"><string>Enter DB password</string></property></widget></item>
+             <item row="3" column="2"><widget class="QPushButton" name="btnTestDbConn"><property name="text"><string>Test Connection</string></property></widget></item>
+             <item row="3" column="3"><widget class="QPushButton" name="btnSaveDbSettings"><property name="text"><string>Save Database Config</string></property></widget></item>
+            </layout>
+           </item>
+          </layout>
+         </widget>
+        </item>
+        <item>
          <spacer name="verticalSpacer_settings">
           <property name="orientation"><enum>Qt::Vertical</enum></property>
           <property name="sizeHint" stdset="0"><size><width>20</width><height>40</height></size></property>

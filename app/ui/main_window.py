@@ -45,8 +45,8 @@ from PySide6.QtWidgets import (
 )
 
 from sqlalchemy import func, select
-from app.config import ROOT_DIR, settings
-from app.database import init_db, session_scope
+from app.config import ROOT_DIR, build_database_url, get_db_config, save_db_config_to_env, settings
+from app.database import init_db, reconfigure_database, session_scope, test_db_connection
 from app.i18n import TRANSLATIONS
 from app.models import DocumentChangeLog
 from app.services.barcode_pdf_service import BarcodeLabelItem
@@ -586,6 +586,8 @@ class BillingMainWindow:
         )
         w.btnSaveSettings.clicked.connect(self.on_save_store_settings)
         w.btnPreviewInvoice.clicked.connect(self.on_preview_invoice_layout)
+        w.btnTestDbConn.clicked.connect(self.on_test_db_connection)
+        w.btnSaveDbSettings.clicked.connect(self.on_save_db_settings)
 
     def refresh_all(self) -> None:
         with session_scope() as session:
@@ -641,6 +643,59 @@ class BillingMainWindow:
             w.lblBrandTitle.setText(s.store_name)
             if s.tagline:
                 w.lblBrandSub.setText(s.tagline)
+        db_cfg = get_db_config()
+        db_idx = w.cmbSetDbType.findText(db_cfg["db_type"])
+        if db_idx >= 0:
+            w.cmbSetDbType.setCurrentIndex(db_idx)
+        w.txtSetDbHost.setText(
+            db_cfg["sqlite_path"] if db_cfg["db_type"] == "SQLite" else db_cfg["db_host"]
+        )
+        w.txtSetDbPort.setText(db_cfg["db_port"])
+        w.txtSetDbName.setText(db_cfg["db_name"])
+        w.txtSetDbUser.setText(db_cfg["db_user"])
+        w.txtSetDbPassword.setText(db_cfg["db_password"])
+
+    def _collect_db_url_from_ui(self) -> tuple[str, dict[str, str]]:
+        w = self.window
+        db_type = w.cmbSetDbType.currentText()
+        host_or_file = w.txtSetDbHost.text().strip()
+        kwargs = {
+            "db_type": db_type,
+            "db_host": host_or_file or "127.0.0.1",
+            "db_port": w.txtSetDbPort.text().strip() or "3306",
+            "db_name": w.txtSetDbName.text().strip() or "billing_point",
+            "db_user": w.txtSetDbUser.text().strip() or "billing_user",
+            "db_password": w.txtSetDbPassword.text(),
+            "sqlite_path": host_or_file or "billing_point.db",
+        }
+        return build_database_url(**kwargs), kwargs
+
+    def on_test_db_connection(self) -> None:
+        url, _ = self._collect_db_url_from_ui()
+        ok, msg = test_db_connection(url)
+        if ok:
+            QMessageBox.information(self.window, "Database Test", msg)
+        else:
+            QMessageBox.warning(self.window, "Database Connection Failed", msg)
+
+    def on_save_db_settings(self) -> None:
+        url, kwargs = self._collect_db_url_from_ui()
+        ok, msg = test_db_connection(url)
+        if not ok:
+            QMessageBox.warning(
+                self.window,
+                "Database Connection Failed",
+                f"Could not connect to database:\n{msg}",
+            )
+            return
+        save_db_config_to_env(**kwargs)
+        reconfigure_database(url)
+        self.refresh_all()
+        QMessageBox.information(
+            self.window,
+            "Database Saved",
+            f"Database configuration saved to .env and connected ({kwargs['db_type']}).",
+        )
 
     def on_save_store_settings(self) -> None:
         w = self.window

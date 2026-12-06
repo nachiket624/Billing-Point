@@ -43,3 +43,101 @@ class Settings:
 
 
 settings = Settings.from_env()
+
+
+def get_db_config() -> dict[str, str]:
+    """Return parsed database configuration fields from environment / .env."""
+    load_dotenv(ROOT_DIR / ".env", override=True)
+    url = os.getenv("DATABASE_URL", settings.database_url)
+    is_sqlite = url.startswith("sqlite")
+    sqlite_path = url.replace("sqlite:///", "", 1) if is_sqlite else "billing_point.db"
+    return {
+        "db_type": "SQLite" if is_sqlite else "MySQL",
+        "db_host": os.getenv("DB_HOST", "127.0.0.1"),
+        "db_port": os.getenv("DB_PORT", "3306"),
+        "db_name": os.getenv("DB_NAME", "billing_point"),
+        "db_user": os.getenv("DB_USER", "billing_user"),
+        "db_password": os.getenv("DB_PASSWORD", ""),
+        "sqlite_path": sqlite_path,
+        "database_url": url,
+    }
+
+
+def build_database_url(
+    *,
+    db_type: str,
+    db_host: str = "127.0.0.1",
+    db_port: str = "3306",
+    db_name: str = "billing_point",
+    db_user: str = "billing_user",
+    db_password: str = "",
+    sqlite_path: str = "billing_point.db",
+) -> str:
+    """Build a SQLAlchemy database URL from UI fields."""
+    if db_type.lower().startswith("sqlite"):
+        path = (sqlite_path or "billing_point.db").strip()
+        return f"sqlite:///{path}"
+    host = (db_host or "127.0.0.1").strip()
+    port = (db_port or "3306").strip()
+    name = (db_name or "billing_point").strip()
+    user = (db_user or "billing_user").strip()
+    return f"mysql+pymysql://{user}:{db_password}@{host}:{port}/{name}?charset=utf8mb4"
+
+
+def save_db_config_to_env(
+    *,
+    db_type: str,
+    db_host: str = "127.0.0.1",
+    db_port: str = "3306",
+    db_name: str = "billing_point",
+    db_user: str = "billing_user",
+    db_password: str | None = None,
+    sqlite_path: str = "billing_point.db",
+) -> str:
+    """Persist database credentials to .env and update os.environ."""
+    current = get_db_config()
+    resolved_pass = current["db_password"] if db_password is None else db_password
+    url = build_database_url(
+        db_type=db_type,
+        db_host=db_host,
+        db_port=db_port,
+        db_name=db_name,
+        db_user=db_user,
+        db_password=resolved_pass,
+        sqlite_path=sqlite_path,
+    )
+    updates = {
+        "DB_HOST": (db_host or "127.0.0.1").strip(),
+        "DB_PORT": (db_port or "3306").strip(),
+        "DB_NAME": (db_name or "billing_point").strip(),
+        "DB_USER": (db_user or "billing_user").strip(),
+        "DB_PASSWORD": resolved_pass,
+        "DATABASE_URL": url,
+    }
+    env_path = ROOT_DIR / ".env"
+    if not env_path.exists() and (ROOT_DIR / ".env.example").exists():
+        lines = (ROOT_DIR / ".env.example").read_text(encoding="utf-8").splitlines()
+    elif env_path.exists():
+        lines = env_path.read_text(encoding="utf-8").splitlines()
+    else:
+        lines = []
+
+    seen: set[str] = set()
+    new_lines: list[str] = []
+    for line in lines:
+        stripped = line.strip()
+        if stripped and not stripped.startswith("#") and "=" in line:
+            key = line.split("=", 1)[0].strip()
+            if key in updates:
+                new_lines.append(f"{key}={updates[key]}")
+                seen.add(key)
+                continue
+        new_lines.append(line)
+    for key, val in updates.items():
+        if key not in seen:
+            new_lines.append(f"{key}={val}")
+
+    env_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
+    for key, val in updates.items():
+        os.environ[key] = val
+    return url

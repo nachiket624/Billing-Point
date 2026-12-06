@@ -63,6 +63,37 @@ def init_db(target_engine: Engine | None = None) -> None:
                 )
 
 
+def test_db_connection(database_url: str) -> tuple[bool, str]:
+    """Test connecting to a MySQL or SQLite database URL."""
+    try:
+        connect_args = (
+            {"check_same_thread": False}
+            if database_url.startswith("sqlite")
+            else {"connect_timeout": 5}
+        )
+        tmp_engine = create_engine(
+            database_url, pool_pre_ping=True, future=True, connect_args=connect_args
+        )
+        with tmp_engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
+        tmp_engine.dispose()
+        return True, "Database connection successful!"
+    except Exception as exc:
+        return False, str(exc)
+
+
+def reconfigure_database(database_url: str) -> None:
+    """Dispose current engine and rebind SessionLocal to a new database URL."""
+    global engine
+    try:
+        engine.dispose()
+    except Exception:
+        pass
+    engine = create_db_engine(database_url)
+    SessionLocal.configure(bind=engine)
+    init_db(engine)
+
+
 @contextmanager
 def session_scope(
     session_factory: sessionmaker[Session] = SessionLocal,

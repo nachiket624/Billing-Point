@@ -2971,6 +2971,19 @@ class BillingMainWindow:
             inv = svc.get_invoice(int(inv_id))
             if not inv:
                 return
+            udhaar_bal = inv.customer.udhaar_balance if inv.customer else Decimal("0.00")
+            if udhaar_bal > 0:
+                self.window.chkRetDeductUdhaar.setText(
+                    f"Deduct from Udhaar (Bal: Rs. {udhaar_bal:.2f}) — uncheck for Full Refund"
+                )
+                self.window.chkRetDeductUdhaar.setEnabled(True)
+                self.window.chkRetDeductUdhaar.setChecked(True)
+            else:
+                self.window.chkRetDeductUdhaar.setText(
+                    "No Udhaar pending — Full Refund / Store Credit"
+                )
+                self.window.chkRetDeductUdhaar.setChecked(False)
+                self.window.chkRetDeductUdhaar.setEnabled(False)
             seen_variants: set[int] = set()
             for item in inv.items:
                 if item.variant_id in seen_variants or not item.variant:
@@ -3047,12 +3060,15 @@ class BillingMainWindow:
             return
         self._processing_return = True
         self.window.btnProcessReturn.setEnabled(False)
+        deduct_udhaar = self.window.chkRetDeductUdhaar.isChecked()
         try:
             with session_scope() as session:
                 svc = BillingService(session)
                 if self.return_multi_mode and self.return_cart_lines:
                     ret = svc.create_multi_sales_return(
-                        invoice_id=int(inv_id), lines=self.return_cart_lines
+                        invoice_id=int(inv_id),
+                        lines=self.return_cart_lines,
+                        deduct_from_udhaar=deduct_udhaar,
                     )
                 else:
                     ret_var_id = self.window.cmbRetVariant.currentData()
@@ -3070,6 +3086,7 @@ class BillingMainWindow:
                         quantity=Decimal(str(self.window.spnRetQty.value())),
                         return_type=self.window.cmbRetType.currentText(),
                         exchange_variant_id=int(exch_var_id) if exch_var_id else None,
+                        deduct_from_udhaar=deduct_udhaar,
                     )
                 ret_id = ret.id
             self.return_cart_lines.clear()

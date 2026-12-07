@@ -393,12 +393,15 @@
           <button id="segRetMulti" class="btn" onclick="setRetSegment('multi')">Multiple Items (Return + Exchange)</button>
         </div>
         <div class="row">
-          <select id="retInvoice"></select>
+          <select id="retInvoice" onchange="onRetInvoiceChange()"></select>
           <select id="retVariant"></select>
-          <input id="retQty" type="number" value="1" style="width:80px;" />
-          <select id="retType"><option>RETURN_CREDIT</option><option>EXCHANGE</option></select>
+          <input id="retQty" type="number" value="1" min="1" style="width:80px;" />
+          <select id="retType" onchange="onRetTypeChange()"><option>RETURN_CREDIT</option><option>EXCHANGE</option></select>
           <select id="retExchVariant"></select>
           <button id="btnAddRetLine" class="btn" style="display:none;" onclick="addRetLine()">+ Add Line</button>
+          <label id="lblRetDeductUdhaar" style="display:flex; align-items:center; gap:6px; font-size:0.86rem; font-weight:600; color:#334155;">
+            <input type="checkbox" id="retDeductUdhaar" checked /> <span>Deduct from Udhaar (uncheck for Full Refund)</span>
+          </label>
           <button id="btnSaveReturn" class="btn btn-primary" onclick="processReturn()">Save Return / Exchange</button>
         </div>
         <div id="boxRetMulti" style="display:none; margin-top:10px;">
@@ -737,7 +740,7 @@
   </div>
 
 <script>
-let allVariants = [], allCustomers = [], allUdhaarHist = [], allSupPayments = [], cart = [], editingInvoiceId = null, lastInvoiceId = null, dashData = null, chartObj = null, qrScanner = null, i18nDict = {};
+let allVariants = [], allCustomers = [], allInvoices = [], allUdhaarHist = [], allSupPayments = [], cart = [], editingInvoiceId = null, lastInvoiceId = null, dashData = null, chartObj = null, qrScanner = null, i18nDict = {};
 
 async function loadI18n() {
   i18nDict = await api('/api/i18n').catch(() => ({}));
@@ -832,7 +835,7 @@ async function refreshAll() {
   if (syncState && typeof syncState.latest_change_id === 'number') {
     lastSeenChangeId = syncState.latest_change_id;
   }
-  dashData = dash; allVariants = variants; allCustomers = customers; allUdhaarHist = udhaarHist; allSupPayments = supPays;
+  dashData = dash; allVariants = variants; allCustomers = customers; allInvoices = invoices; allUdhaarHist = udhaarHist; allSupPayments = supPays;
 
   // Brand & Settings
   document.getElementById('sideBrand').textContent = settings.store_name;
@@ -921,8 +924,9 @@ async function refreshAll() {
   renderSupplierPayments();
   const vOpts = variants.map(v => `<option value="${v.id}">${v.barcode} - ${v.name} (${v.size}/${v.colour})</option>`).join('');
   document.getElementById('purchVariant').innerHTML = vOpts;
-  document.getElementById('retVariant').innerHTML = vOpts;
   document.getElementById('retExchVariant').innerHTML = vOpts;
+  onRetInvoiceChange();
+  onRetTypeChange();
 
   document.getElementById('tblVariants').innerHTML = variants.map(v => `
     <tr>
@@ -1487,6 +1491,50 @@ async function recordPurchase() {
 
 let retMultiMode = false, retCart = [], isProcessingReturn = false;
 
+function onRetTypeChange() {
+  const isExch = document.getElementById('retType')?.value === 'EXCHANGE';
+  const exEl = document.getElementById('retExchVariant');
+  if (exEl) exEl.style.display = isExch ? 'inline-block' : 'none';
+}
+
+function onRetInvoiceChange() {
+  const invId = parseInt(document.getElementById('retInvoice')?.value || '0', 10);
+  const inv = allInvoices.find(i => i.id === invId);
+  const rv = document.getElementById('retVariant');
+  const chk = document.getElementById('retDeductUdhaar');
+  const lblSpan = document.querySelector('#lblRetDeductUdhaar span');
+  if (!inv) {
+    if (rv) rv.innerHTML = '';
+    return;
+  }
+  const seen = new Set();
+  const invItems = (inv.items || []).filter(it => {
+    if (seen.has(it.variant_id)) return false;
+    seen.add(it.variant_id);
+    return true;
+  });
+  if (rv) {
+    rv.innerHTML = invItems.map(it => {
+      const v = allVariants.find(x => x.id === it.variant_id);
+      const label = v ? `${v.barcode} - ${v.name} (${v.size}/${v.colour}) [Sold: ${it.quantity}]` : `Variant #${it.variant_id} [Sold: ${it.quantity}]`;
+      return `<option value="${it.variant_id}">${label}</option>`;
+    }).join('');
+  }
+  const cust = allCustomers.find(c => c.id === inv.customer_id);
+  const udhaar = cust ? Number(cust.udhaar_balance || 0) : 0;
+  if (chk && lblSpan) {
+    if (udhaar > 0) {
+      chk.disabled = false;
+      chk.checked = true;
+      lblSpan.textContent = `Deduct from Udhaar (Bal: Rs. ${udhaar.toFixed(2)}) — uncheck for Full Refund`;
+    } else {
+      chk.checked = false;
+      chk.disabled = true;
+      lblSpan.textContent = 'No Udhaar pending — Full Refund / Store Credit';
+    }
+  }
+}
+
 function setRetSegment(mode) {
   retMultiMode = mode === 'multi';
   document.getElementById('boxRetMulti').style.display = retMultiMode ? 'block' : 'none';
@@ -1530,14 +1578,16 @@ async function processReturn() {
   isProcessingReturn = true;
   if (btn) btn.disabled = true;
   try {
+    const deductUdhaar = document.getElementById('retDeductUdhaar')?.checked ?? true;
     const payload = retMultiMode && retCart.length
-      ? { invoice_id: invId, lines: retCart }
+      ? { invoice_id: invId, lines: retCart, deduct_from_udhaar: deductUdhaar }
       : {
           invoice_id: invId,
           returned_variant_id: parseInt(document.getElementById('retVariant').value, 10),
           quantity: parseInt(document.getElementById('retQty').value || '1', 10),
           return_type: document.getElementById('retType').value,
           exchange_variant_id: parseInt(document.getElementById('retExchVariant').value, 10),
+          deduct_from_udhaar: deductUdhaar,
         };
     const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
     retCart = []; renderRetCart();

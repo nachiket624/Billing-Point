@@ -1249,6 +1249,7 @@ class BillingService:
         invoice_id: int,
         lines: list[ReturnLineInput],
         notes: str | None = None,
+        deduct_from_udhaar: bool = True,
     ) -> SalesReturn:
         if not lines:
             raise ValueError("Add at least one return or exchange item")
@@ -1349,7 +1350,7 @@ class BillingService:
             )
 
         if total_credit > 0:
-            if invoice.customer.udhaar_balance > 0:
+            if deduct_from_udhaar and invoice.customer.udhaar_balance > 0:
                 udhaar_reduced = min(invoice.customer.udhaar_balance, total_credit)
                 invoice.customer.udhaar_balance = _q(
                     invoice.customer.udhaar_balance - udhaar_reduced
@@ -1409,6 +1410,7 @@ class BillingService:
         return_type: str = "RETURN_CREDIT",
         exchange_variant_id: int | None = None,
         notes: str | None = None,
+        deduct_from_udhaar: bool = True,
     ) -> SalesReturn:
         return self.create_multi_sales_return(
             invoice_id=invoice_id,
@@ -1421,6 +1423,7 @@ class BillingService:
                 )
             ],
             notes=notes,
+            deduct_from_udhaar=deduct_from_udhaar,
         )
 
     # --- Store Settings ---

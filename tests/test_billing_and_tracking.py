@@ -642,12 +642,23 @@ def test_return_reduces_udhaar_balance_and_blocks_repeat_item(db_session):
     )
     assert cust.udhaar_balance == Decimal("800.00")
 
-    # Return Product One (600.00) -> Udhaar drops from 800.00 to 200.00
+    # Return Product One (600.00) with deduct_from_udhaar=True -> Udhaar drops from 800.00 to 200.00
     svc.create_sales_return(
         invoice_id=inv.id,
         returned_variant_id=v1.id,
         quantity=Decimal("1.00"),
         return_type="RETURN_CREDIT",
+        deduct_from_udhaar=True,
+    )
+    assert cust.udhaar_balance == Decimal("200.00")
+
+    # Return Product Two (400.00) with deduct_from_udhaar=False (Full Refund) -> Udhaar stays 200.00
+    svc.create_sales_return(
+        invoice_id=inv.id,
+        returned_variant_id=v2.id,
+        quantity=Decimal("1.00"),
+        return_type="RETURN_CREDIT",
+        deduct_from_udhaar=False,
     )
     assert cust.udhaar_balance == Decimal("200.00")
 

@@ -172,6 +172,7 @@ class ReturnPayload(BaseModel):
     exchange_variant_id: int | None = None
     lines: list[ReturnLinePayload] | None = None
     notes: str | None = None
+    deduct_from_udhaar: bool = True
 
 
 class StoreSettingsPayload(BaseModel):
@@ -1066,6 +1067,7 @@ def create_return(payload: ReturnPayload) -> dict[str, Any]:
                         for l in payload.lines
                     ],
                     notes=payload.notes,
+                    deduct_from_udhaar=payload.deduct_from_udhaar,
                 )
             else:
                 if not payload.returned_variant_id:
@@ -1077,6 +1079,7 @@ def create_return(payload: ReturnPayload) -> dict[str, Any]:
                     return_type=payload.return_type,
                     exchange_variant_id=payload.exchange_variant_id,
                     notes=payload.notes,
+                    deduct_from_udhaar=payload.deduct_from_udhaar,
                 )
             return r.to_snapshot()
     except ValueError as exc:

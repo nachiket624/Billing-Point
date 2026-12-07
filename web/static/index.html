@@ -1526,11 +1526,11 @@ function onRetInvoiceChange() {
     if (udhaar > 0) {
       chk.disabled = false;
       chk.checked = true;
-      lblSpan.textContent = `Deduct from Udhaar (Bal: Rs. ${udhaar.toFixed(2)}) — uncheck for Full Refund`;
+      lblSpan.textContent = `Deduct refund/diff from Udhaar (Bal: Rs. ${udhaar.toFixed(2)}) — uncheck for Cash Refund`;
     } else {
       chk.checked = false;
       chk.disabled = true;
-      lblSpan.textContent = 'No Udhaar pending — Full Refund / Store Credit';
+      lblSpan.textContent = 'No Udhaar pending — Full Cash Refund';
     }
   }
 }
@@ -1592,7 +1592,7 @@ async function processReturn() {
     const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
     retCart = []; renderRetCart();
     await refreshAll();
-    window.open(`/api/returns/${saved.id}/print`, '_blank');
+    alert(`Return ${saved.return_number} saved successfully.`);
   } catch (err) {
     alert(err?.message || String(err));
   } finally {

@@ -16,33 +16,33 @@
 
 ## 3. Live Change Tracking Log
 <!-- CHANGE_LOG_START -->
-_Last synced: 2026-12-08 01:29:42_
+_Last synced: 2026-12-08 01:52:49_
 
 | Timestamp | Entity | Document Ref | Ver | Action | Actor | Summary |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-07 19:59:42 | invoice | INV-DEMO-005 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-005 for Rohan Textiles total=4725.00 (PAID) |
-| 2026-12-07 19:59:42 | invoice | INV-DEMO-004 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-004 for Ananya Patel total=5437.88 (PAID) |
-| 2026-12-07 19:59:42 | invoice | INV-DEMO-003 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-003 for Meera Boutique total=5586.00 (PAID) |
-| 2026-12-07 19:59:42 | invoice | INV-DEMO-002 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-002 for Vikram Singh total=4936.64 (PAID) |
-| 2026-12-07 19:59:42 | invoice | INV-DEMO-001 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-001 for Priya Sharma total=3832.50 (PAID) |
-| 2026-12-07 19:59:42 | customer | CUST-0005 | v1 | CREATE | demo-seed | Created customer 'Meera Boutique' (9811223344) |
-| 2026-12-07 19:59:42 | customer | CUST-0004 | v1 | CREATE | demo-seed | Created customer 'Vikram Singh' (9765432109) |
-| 2026-12-07 19:59:42 | customer | CUST-0003 | v1 | CREATE | demo-seed | Created customer 'Ananya Patel' (9898011223) |
-| 2026-12-07 19:59:42 | customer | CUST-0002 | v1 | CREATE | demo-seed | Created customer 'Rohan Textiles' (9820012345) |
-| 2026-12-07 19:59:42 | customer | CUST-0001 | v1 | CREATE | demo-seed | Created customer 'Priya Sharma' (9876543210) |
-| 2026-12-07 19:59:42 | variant | 8901008001 | v1 | CREATE | demo-seed | Added variant 8901008001 (54-inch/Wine) stock=28.00 |
-| 2026-12-07 19:59:42 | product | FAB-VEL-08 | v1 | CREATE | demo-seed | Created product FAB-VEL-08 (Embroidered Velvet Fabric, METRE) |
-| 2026-12-07 19:59:42 | variant | 8901007001 | v1 | CREATE | demo-seed | Added variant 8901007001 (Free/Emerald Green) stock=9.00 |
-| 2026-12-07 19:59:42 | product | SAR-BAN-07 | v1 | CREATE | demo-seed | Created product SAR-BAN-07 (Banarasi Organza Saree, PCS) |
-| 2026-12-07 19:59:42 | variant | 8901006001 | v1 | CREATE | demo-seed | Added variant 8901006001 (6-7Y/Royal Blue) stock=16.00 |
-| 2026-12-07 19:59:42 | product | KID-ETH-06 | v1 | CREATE | demo-seed | Created product KID-ETH-06 (Kids Festive Kurta, PCS) |
-| 2026-12-07 19:59:42 | variant | 8901005002 | v1 | CREATE | demo-seed | Added variant 8901005002 (L/Mint) stock=2.00 |
-| 2026-12-07 19:59:42 | variant | 8901005001 | v1 | CREATE | demo-seed | Added variant 8901005001 (M/Peach) stock=12.00 |
-| 2026-12-07 19:59:42 | product | KUR-CHI-05 | v1 | CREATE | demo-seed | Created product KUR-CHI-05 (Chikankari Kurta Set, PCS) |
-| 2026-12-07 19:59:42 | variant | 8901004001 | v1 | CREATE | demo-seed | Added variant 8901004001 (44-inch/Mustard Floral) stock=50.00 |
-| 2026-12-07 19:59:42 | product | FAB-COT-04 | v1 | CREATE | demo-seed | Created product FAB-COT-04 (Printed Cotton Suit Fabric, METRE) |
-| 2026-12-07 19:59:42 | variant | 8901003001 | v1 | CREATE | demo-seed | Added variant 8901003001 (32/Indigo) stock=15.00 |
-| 2026-12-07 19:59:42 | product | JEAN-DEN-03 | v1 | CREATE | demo-seed | Created product JEAN-DEN-03 (Slim Fit Denim Jeans, PCS) |
-| 2026-12-07 19:59:42 | variant | 8901002002 | v1 | CREATE | demo-seed | Added variant 8901002002 (L/Sky Blue) stock=14.00 |
-| 2026-12-07 19:59:42 | variant | 8901002001 | v1 | CREATE | demo-seed | Added variant 8901002001 (M/White) stock=18.00 |
+| 2026-12-07 20:22:49 | invoice | INV-DEMO-005 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-005 for Rohan Textiles total=4725.00 (PAID) |
+| 2026-12-07 20:22:49 | invoice | INV-DEMO-004 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-004 for Ananya Patel total=5437.88 (PAID) |
+| 2026-12-07 20:22:49 | invoice | INV-DEMO-003 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-003 for Meera Boutique total=5586.00 (PAID) |
+| 2026-12-07 20:22:49 | invoice | INV-DEMO-002 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-002 for Vikram Singh total=4936.64 (PAID) |
+| 2026-12-07 20:22:49 | invoice | INV-DEMO-001 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-001 for Priya Sharma total=3832.50 (PAID) |
+| 2026-12-07 20:22:49 | customer | CUST-0005 | v1 | CREATE | demo-seed | Created customer 'Meera Boutique' (9811223344) |
+| 2026-12-07 20:22:49 | customer | CUST-0004 | v1 | CREATE | demo-seed | Created customer 'Vikram Singh' (9765432109) |
+| 2026-12-07 20:22:49 | customer | CUST-0003 | v1 | CREATE | demo-seed | Created customer 'Ananya Patel' (9898011223) |
+| 2026-12-07 20:22:49 | customer | CUST-0002 | v1 | CREATE | demo-seed | Created customer 'Rohan Textiles' (9820012345) |
+| 2026-12-07 20:22:49 | customer | CUST-0001 | v1 | CREATE | demo-seed | Created customer 'Priya Sharma' (9876543210) |
+| 2026-12-07 20:22:49 | variant | 8901008001 | v1 | CREATE | demo-seed | Added variant 8901008001 (54-inch/Wine) stock=28.00 |
+| 2026-12-07 20:22:49 | product | FAB-VEL-08 | v1 | CREATE | demo-seed | Created product FAB-VEL-08 (Embroidered Velvet Fabric, METRE) |
+| 2026-12-07 20:22:49 | variant | 8901007001 | v1 | CREATE | demo-seed | Added variant 8901007001 (Free/Emerald Green) stock=9.00 |
+| 2026-12-07 20:22:49 | product | SAR-BAN-07 | v1 | CREATE | demo-seed | Created product SAR-BAN-07 (Banarasi Organza Saree, PCS) |
+| 2026-12-07 20:22:49 | variant | 8901006001 | v1 | CREATE | demo-seed | Added variant 8901006001 (6-7Y/Royal Blue) stock=16.00 |
+| 2026-12-07 20:22:49 | product | KID-ETH-06 | v1 | CREATE | demo-seed | Created product KID-ETH-06 (Kids Festive Kurta, PCS) |
+| 2026-12-07 20:22:49 | variant | 8901005002 | v1 | CREATE | demo-seed | Added variant 8901005002 (L/Mint) stock=2.00 |
+| 2026-12-07 20:22:49 | variant | 8901005001 | v1 | CREATE | demo-seed | Added variant 8901005001 (M/Peach) stock=12.00 |
+| 2026-12-07 20:22:49 | product | KUR-CHI-05 | v1 | CREATE | demo-seed | Created product KUR-CHI-05 (Chikankari Kurta Set, PCS) |
+| 2026-12-07 20:22:49 | variant | 8901004001 | v1 | CREATE | demo-seed | Added variant 8901004001 (44-inch/Mustard Floral) stock=50.00 |
+| 2026-12-07 20:22:49 | product | FAB-COT-04 | v1 | CREATE | demo-seed | Created product FAB-COT-04 (Printed Cotton Suit Fabric, METRE) |
+| 2026-12-07 20:22:49 | variant | 8901003001 | v1 | CREATE | demo-seed | Added variant 8901003001 (32/Indigo) stock=15.00 |
+| 2026-12-07 20:22:49 | product | JEAN-DEN-03 | v1 | CREATE | demo-seed | Created product JEAN-DEN-03 (Slim Fit Denim Jeans, PCS) |
+| 2026-12-07 20:22:49 | variant | 8901002002 | v1 | CREATE | demo-seed | Added variant 8901002002 (L/Sky Blue) stock=14.00 |
+| 2026-12-07 20:22:49 | variant | 8901002001 | v1 | CREATE | demo-seed | Added variant 8901002001 (M/White) stock=18.00 |
 <!-- CHANGE_LOG_END -->

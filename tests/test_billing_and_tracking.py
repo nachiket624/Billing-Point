@@ -672,6 +672,96 @@ def test_return_reduces_udhaar_balance_and_blocks_repeat_item(db_session):
         )
 
 
+def test_exchange_price_difference_deducts_udhaar_or_cash_refund(db_session):
+    svc = BillingService(db_session)
+    v_100 = svc.create_product_with_variant(
+        name="Item 100",
+        category="Kurtis",
+        brand="Biba",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="EX-100",
+        barcode="899501",
+        size="M",
+        colour="Red",
+        purchase_price=Decimal("60.00"),
+        selling_price=Decimal("100.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    v_80 = svc.create_product_with_variant(
+        name="Item 80",
+        category="Kurtis",
+        brand="Biba",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="EX-80",
+        barcode="899502",
+        size="M",
+        colour="Blue",
+        purchase_price=Decimal("50.00"),
+        selling_price=Decimal("80.00"),
+        stock_qty=Decimal("5.00"),
+    )
+
+    # Customer with Rs. 50 Udhaar: exchange Rs. 100 item for Rs. 80 item (diff = Rs. 20)
+    cust_udhaar = svc.create_customer(
+        name="Exch Udhaar", phone="9000088801", opening_udhaar=Decimal("50.00")
+    )
+    inv1 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v_100.id, quantity=Decimal("1.00"))],
+        customer_id=cust_udhaar.id,
+        paid_cash=Decimal("100.00"),
+    )
+    ret1 = svc.create_sales_return(
+        invoice_id=inv1.id,
+        returned_variant_id=v_100.id,
+        quantity=Decimal("1.00"),
+        return_type="EXCHANGE",
+        exchange_variant_id=v_80.id,
+        deduct_from_udhaar=True,
+    )
+    assert ret1.refund_credit_amount == Decimal("20.00")
+    assert cust_udhaar.udhaar_balance == Decimal("30.00")
+
+    # Customer with Rs. 50 Udhaar choosing Cash Refund (deduct_from_udhaar=False)
+    inv2 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v_100.id, quantity=Decimal("1.00"))],
+        customer_id=cust_udhaar.id,
+        paid_cash=Decimal("100.00"),
+    )
+    ret2 = svc.create_sales_return(
+        invoice_id=inv2.id,
+        returned_variant_id=v_100.id,
+        quantity=Decimal("1.00"),
+        return_type="EXCHANGE",
+        exchange_variant_id=v_80.id,
+        deduct_from_udhaar=False,
+    )
+    assert ret2.refund_credit_amount == Decimal("20.00")
+    assert cust_udhaar.udhaar_balance == Decimal("30.00")
+
+    # Customer with 0 Udhaar -> automatic full cash refund of Rs. 20
+    cust_cash = svc.create_customer(name="Exch Cash", phone="9000088802")
+    inv3 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v_100.id, quantity=Decimal("1.00"))],
+        customer_id=cust_cash.id,
+        paid_cash=Decimal("100.00"),
+    )
+    ret3 = svc.create_sales_return(
+        invoice_id=inv3.id,
+        returned_variant_id=v_100.id,
+        quantity=Decimal("1.00"),
+        return_type="EXCHANGE",
+        exchange_variant_id=v_80.id,
+        deduct_from_udhaar=True,
+    )
+    assert ret3.refund_credit_amount == Decimal("20.00")
+    assert cust_cash.udhaar_balance == Decimal("0.00")
+
+
+
 
 
 

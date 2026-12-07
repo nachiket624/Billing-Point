@@ -2974,13 +2974,13 @@ class BillingMainWindow:
             udhaar_bal = inv.customer.udhaar_balance if inv.customer else Decimal("0.00")
             if udhaar_bal > 0:
                 self.window.chkRetDeductUdhaar.setText(
-                    f"Deduct from Udhaar (Bal: Rs. {udhaar_bal:.2f}) — uncheck for Full Refund"
+                    f"Deduct refund/diff from Udhaar (Bal: Rs. {udhaar_bal:.2f}) — uncheck for Cash Refund"
                 )
                 self.window.chkRetDeductUdhaar.setEnabled(True)
                 self.window.chkRetDeductUdhaar.setChecked(True)
             else:
                 self.window.chkRetDeductUdhaar.setText(
-                    "No Udhaar pending — Full Refund / Store Credit"
+                    "No Udhaar pending — Full Cash Refund"
                 )
                 self.window.chkRetDeductUdhaar.setChecked(False)
                 self.window.chkRetDeductUdhaar.setEnabled(False)

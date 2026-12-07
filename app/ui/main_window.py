@@ -19,8 +19,8 @@ from PySide6.QtCharts import (
     QSplineSeries,
     QValueAxis,
 )
-from PySide6.QtCore import QDate, QEvent, QFile, QIODevice, QMargins, QObject, QSizeF, QStringListModel, QTime, QTimer, Qt
-from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QLinearGradient, QPageSize, QPainter, QPen, QTextDocument
+from PySide6.QtCore import QDate, QEvent, QFile, QIODevice, QMargins, QObject, QRectF, QSettings, QSize, QSizeF, QStringListModel, QTime, QTimer, Qt
+from PySide6.QtGui import QBrush, QColor, QCursor, QFont, QGuiApplication, QIcon, QKeySequence, QLinearGradient, QPageSize, QPainter, QPen, QPixmap, QShortcut, QTextDocument
 from PySide6.QtPrintSupport import QPrintPreviewDialog, QPrinter
 from PySide6.QtUiTools import QUiLoader
 from PySide6.QtWidgets import (
@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSpinBox,
     QTableWidget,
     QTableWidgetItem,
@@ -60,6 +61,7 @@ from app.services.system_service import (
     backup_database_now,
     configure_system_logging,
     configure_web_logging,
+    restore_database_backup,
     run_scheduled_backup_if_due,
 )
 from app.database import init_db, reconfigure_database, session_scope, test_db_connection
@@ -94,17 +96,20 @@ from app.ui.export_dialog import ExportTableDialog
 
 
 class _ResizeWatcher(QObject):
-    """Auto-collapse sidebar on narrow windows and expand on wider screens."""
+    """Auto-collapse sidebar and reflow dashboard cards on narrow windows."""
 
     def __init__(self, controller: BillingMainWindow) -> None:
         super().__init__(controller.window)
         self.controller = controller
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.Resize and not self.controller.sidebar_manual:
-            should_collapse = self.controller.window.width() < 1050
-            if should_collapse != self.controller.sidebar_collapsed:
-                self.controller.set_sidebar_collapsed(should_collapse)
+        if event.type() == QEvent.Type.Resize:
+            w = self.controller.window.width()
+            if not self.controller.sidebar_manual:
+                should_collapse = w < 1050
+                if should_collapse != self.controller.sidebar_collapsed:
+                    self.controller.set_sidebar_collapsed(should_collapse)
+            self.controller._reflow_responsive_layouts(w)
         return False
 
 
@@ -202,14 +207,21 @@ class BillingMainWindow:
         self._connect_signals()
         self._resize_watcher = _ResizeWatcher(self)
         self.window.installEventFilter(self._resize_watcher)
+        self._init_nav_icons()
+        self._make_pages_responsive()
         self.set_sidebar_collapsed(False)
-        from PySide6.QtCore import QSettings
-
         saved_lang = str(QSettings("BillingPoint", "BillingPoint").value("language", "en"))
         self.current_lang = "mr" if saved_lang == "mr" else "en"
         if self.current_lang == "mr":
             self.window.cmbLanguage.setCurrentIndex(1)
             self.on_language_changed(1)
+        saved_scale = float(QSettings("BillingPoint", "BillingPoint").value("ui_scale", 1.0))
+        self.ui_scale = saved_scale if saved_scale in self.UI_SCALES else 1.0
+        self.window.cmbUiScale.blockSignals(True)
+        self.window.cmbUiScale.setCurrentIndex(self.UI_SCALES.index(self.ui_scale))
+        self.window.cmbUiScale.blockSignals(False)
+        self.apply_ui_scale(self.ui_scale)
+        self._install_scale_shortcuts()
         self.set_pos_segment("new")
         self._clear_customer_form()
         self.set_customer_segment("add")
@@ -654,15 +666,184 @@ class BillingMainWindow:
         self.sidebar_manual = True
         self.set_sidebar_collapsed(not self.sidebar_collapsed)
 
+    UI_SCALES = [0.8, 0.9, 1.0, 1.1, 1.25, 1.4]
+
+    def _make_pages_responsive(self) -> None:
+        self.window.setMinimumSize(820, 560)
+        screen = QGuiApplication.primaryScreen()
+        if screen is not None:
+            avail = screen.availableGeometry()
+            target_w = min(1360, max(820, int(avail.width() * 0.94)))
+            target_h = min(860, max(560, int(avail.height() * 0.92)))
+            self.window.resize(target_w, target_h)
+        for p_idx in (1, 2, 3, 4, 5, 6, 7):
+            page = self.window.stackedPages.widget(p_idx)
+            if not page or page.findChild(QScrollArea) is not None:
+                continue
+            orig_layout = page.layout()
+            if orig_layout is None:
+                continue
+            content = QWidget()
+            content.setLayout(orig_layout)
+            scroll = QScrollArea(page)
+            scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+            scroll.setWidgetResizable(True)
+            scroll.setWidget(content)
+            outer = QVBoxLayout(page)
+            outer.setContentsMargins(0, 0, 0, 0)
+            outer.addWidget(scroll)
+
+    def _reflow_responsive_layouts(self, win_width: int) -> None:
+        from PySide6.QtWidgets import QBoxLayout
+
+        direction = (
+            QBoxLayout.Direction.TopToBottom
+            if win_width < 1080
+            else QBoxLayout.Direction.LeftToRight
+        )
+        for lay in (
+            self.window.horizontalLayout_dashMid,
+            self.window.horizontalLayout_dashBottom,
+        ):
+            if lay.direction() != direction:
+                lay.setDirection(direction)
+
+    def _install_scale_shortcuts(self) -> None:
+        for seq, delta in (
+            ("Ctrl++", 0.1),
+            ("Ctrl+=", 0.1),
+            ("Ctrl+-", -0.1),
+        ):
+            sc = QShortcut(QKeySequence(seq), self.window)
+            sc.activated.connect(lambda d=delta: self.step_ui_scale(d))
+        sc_reset = QShortcut(QKeySequence("Ctrl+0"), self.window)
+        sc_reset.activated.connect(lambda: self.apply_ui_scale(1.0, sync_combo=True))
+
+    def step_ui_scale(self, delta: float) -> None:
+        cur_idx = self.UI_SCALES.index(self.ui_scale) if self.ui_scale in self.UI_SCALES else 2
+        nxt_idx = max(0, min(len(self.UI_SCALES) - 1, cur_idx + (1 if delta > 0 else -1)))
+        self.apply_ui_scale(self.UI_SCALES[nxt_idx], sync_combo=True)
+
+    def on_ui_scale_changed(self, idx: int) -> None:
+        if 0 <= idx < len(self.UI_SCALES):
+            self.apply_ui_scale(self.UI_SCALES[idx], sync_combo=False)
+
+    def apply_ui_scale(self, scale: float, *, sync_combo: bool = False) -> None:
+        self.ui_scale = float(scale)
+        QSettings("BillingPoint", "BillingPoint").setValue("ui_scale", self.ui_scale)
+        if sync_combo and self.ui_scale in self.UI_SCALES:
+            self.window.cmbUiScale.blockSignals(True)
+            self.window.cmbUiScale.setCurrentIndex(self.UI_SCALES.index(self.ui_scale))
+            self.window.cmbUiScale.blockSignals(False)
+        app_inst = QApplication.instance()
+        if isinstance(app_inst, QApplication):
+            pt = max(8, min(15, round(10 * self.ui_scale)))
+            fam = "Nirmala UI" if getattr(self, "current_lang", "en") == "mr" else "Segoe UI"
+            app_inst.setFont(QFont(fam, pt))
+        row_h = max(26, int(34 * self.ui_scale))
+        for tbl in self.window.findChildren(QTableWidget):
+            tbl.verticalHeader().setDefaultSectionSize(row_h)
+        self.window.cardDashChart.setMinimumHeight(max(220, int(280 * self.ui_scale)))
+        self.set_sidebar_collapsed(self.sidebar_collapsed)
+
+    def _make_nav_icon(self, kind: str, color: str = "#E2E8F0") -> QIcon:
+        pm = QPixmap(40, 40)
+        pm.setDevicePixelRatio(2.0)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pen = QPen(QColor(color), 1.7, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+        p.setPen(pen)
+        if kind == "dashboard":
+            for x, y in ((3, 3), (11, 3), (3, 11), (11, 11)):
+                p.drawRoundedRect(QRectF(x, y, 6, 6), 1.5, 1.5)
+        elif kind == "pos":
+            p.drawRoundedRect(QRectF(4, 2.5, 12, 15), 2, 2)
+            p.drawLine(7, 7, 13, 7)
+            p.drawLine(7, 10.5, 13, 10.5)
+            p.drawLine(7, 14, 11, 14)
+        elif kind == "inventory":
+            p.drawRoundedRect(QRectF(3, 5, 14, 12), 2, 2)
+            p.drawLine(3, 9, 17, 9)
+            p.drawLine(8, 12.5, 12, 12.5)
+        elif kind == "purchases":
+            p.drawRoundedRect(QRectF(2.5, 5, 10.5, 9), 1.5, 1.5)
+            p.drawLine(13, 8, 16.5, 8)
+            p.drawLine(16.5, 8, 17.5, 14)
+            p.drawLine(13, 14, 17.5, 14)
+            p.drawEllipse(QRectF(4.5, 14, 3, 3))
+            p.drawEllipse(QRectF(12.5, 14, 3, 3))
+        elif kind == "returns":
+            p.drawArc(QRectF(4, 5, 12, 11), 20 * 16, 250 * 16)
+            p.drawLine(4, 5, 4, 9)
+            p.drawLine(4, 5, 8, 5)
+        elif kind == "customers":
+            p.drawEllipse(QRectF(7, 3, 6, 6))
+            p.drawArc(QRectF(3.5, 11, 13, 9), 0, 180 * 16)
+        elif kind == "reports":
+            p.drawLine(3, 16.5, 17, 16.5)
+            p.drawRoundedRect(QRectF(4, 10, 3, 6.5), 0.8, 0.8)
+            p.drawRoundedRect(QRectF(8.5, 6, 3, 10.5), 0.8, 0.8)
+            p.drawRoundedRect(QRectF(13, 3.5, 3, 13), 0.8, 0.8)
+        elif kind == "changes":
+            p.drawEllipse(QRectF(3, 3, 14, 14))
+            p.drawLine(10, 6, 10, 10.5)
+            p.drawLine(10, 10.5, 13.5, 12.5)
+        elif kind == "settings":
+            p.drawLine(3, 6, 17, 6)
+            p.drawLine(3, 10, 17, 10)
+            p.drawLine(3, 14, 17, 14)
+            p.drawEllipse(QRectF(6, 4.5, 3, 3))
+            p.drawEllipse(QRectF(11.5, 8.5, 3, 3))
+            p.drawEllipse(QRectF(7, 12.5, 3, 3))
+        elif kind == "logout":
+            p.drawLine(10, 3.5, 4.5, 3.5)
+            p.drawLine(4.5, 3.5, 4.5, 16.5)
+            p.drawLine(4.5, 16.5, 10, 16.5)
+            p.drawLine(8, 10, 16.5, 10)
+            p.drawLine(13.5, 7, 16.5, 10)
+            p.drawLine(13.5, 13, 16.5, 10)
+        p.end()
+        return QIcon(pm)
+
+    def _init_nav_icons(self) -> None:
+        w = self.window
+        kinds = [
+            "dashboard",
+            "pos",
+            "inventory",
+            "purchases",
+            "returns",
+            "customers",
+            "reports",
+            "changes",
+            "settings",
+        ]
+        w.navList.setIconSize(QSize(20, 20))
+        for idx, kind in enumerate(kinds):
+            item = w.navList.item(idx)
+            if item:
+                item.setIcon(self._make_nav_icon(kind))
+        w.btnLogout.setIcon(self._make_nav_icon("logout", "#FCA5A5"))
+        w.btnLogout.setIconSize(QSize(18, 18))
+
     def set_sidebar_collapsed(self, collapsed: bool) -> None:
         self.sidebar_collapsed = collapsed
         w = self.window
-        target_width = 72 if collapsed else 240
+        scale = getattr(self, "ui_scale", 1.0)
+        target_width = int((68 if collapsed else 240) * scale)
         w.frameSidebar.setMinimumWidth(target_width)
         w.frameSidebar.setMaximumWidth(target_width)
         w.lblBrandTitle.setVisible(not collapsed)
         w.lblBrandSub.setVisible(not collapsed)
         w.lblHeaderBadge.setVisible(not collapsed)
+        w.cmbLanguage.setVisible(not collapsed)
+        w.cmbUiScale.setVisible(not collapsed)
+        w.btnLogout.setText("" if collapsed else "Switch User / Logout")
+        w.btnLogout.setToolTip("Switch User / Logout")
+        w.navList.setProperty("collapsed", collapsed)
+        w.navList.style().unpolish(w.navList)
+        w.navList.style().polish(w.navList)
         nav_keys = [
             "nav_dashboard",
             "nav_pos",
@@ -675,11 +856,11 @@ class BillingMainWindow:
             "nav_settings",
         ]
         tr = TRANSLATIONS.get(getattr(self, "current_lang", "en"), TRANSLATIONS["en"])
-        for idx, (full_label, short_label) in enumerate(self.NAV_ITEMS):
+        for idx, (full_label, _short_label) in enumerate(self.NAV_ITEMS):
             item = w.navList.item(idx)
             if item:
                 lbl_text = tr.get(nav_keys[idx], full_label)
-                item.setText(short_label if collapsed else lbl_text)
+                item.setText("" if collapsed else lbl_text)
                 item.setToolTip(lbl_text)
                 item.setTextAlignment(
                     Qt.AlignmentFlag.AlignCenter
@@ -706,6 +887,7 @@ class BillingMainWindow:
         w = self.window
         w.btnToggleSidebar.clicked.connect(self.on_toggle_sidebar)
         w.cmbLanguage.currentIndexChanged.connect(self.on_language_changed)
+        w.cmbUiScale.currentIndexChanged.connect(self.on_ui_scale_changed)
         w.navList.currentRowChanged.connect(w.stackedPages.setCurrentIndex)
         w.btnDashNewBill.clicked.connect(lambda: w.navList.setCurrentRow(1))
         w.btnDashAddProduct.clicked.connect(lambda: w.navList.setCurrentRow(2))
@@ -837,6 +1019,7 @@ class BillingMainWindow:
         w.btnBrowseWebLogDir.clicked.connect(lambda: self._browse_folder(w.txtSetWebLogDir, "Select Web Logs Folder"))
         w.btnBrowseBackupDir.clicked.connect(lambda: self._browse_folder(w.txtSetBackupDir, "Select Database Backup Folder"))
         w.btnBackupNow.clicked.connect(self.on_backup_database_now)
+        w.btnRestoreBackup.clicked.connect(self.on_restore_database_backup)
         w.btnSaveLogsBackupSettings.clicked.connect(self.on_save_logs_backup_settings)
         w.btnManageUsers.clicked.connect(self.on_manage_users)
         w.btnLogout.clicked.connect(self.on_logout)
@@ -947,6 +1130,9 @@ class BillingMainWindow:
             w.cmbSetLogLevel.setCurrentIndex(lvl_idx)
         w.txtSetBackupDir.setText(lb_cfg["backup_dir"])
         w.chkSetAutoBackup.setChecked(bool(lb_cfg["backup_enabled"]))
+        freq_idx = w.cmbSetBackupFrequency.findText(lb_cfg.get("backup_frequency", "DAILY"))
+        if freq_idx >= 0:
+            w.cmbSetBackupFrequency.setCurrentIndex(freq_idx)
         parsed_t = QTime.fromString(lb_cfg["backup_time"], "HH:mm")
         if parsed_t.isValid():
             w.timeSetBackupTime.setTime(parsed_t)
@@ -968,6 +1154,7 @@ class BillingMainWindow:
             log_level=w.cmbSetLogLevel.currentText(),
             backup_dir=w.txtSetBackupDir.text().strip(),
             backup_enabled=w.chkSetAutoBackup.isChecked(),
+            backup_frequency=w.cmbSetBackupFrequency.currentText(),
             backup_time=w.timeSetBackupTime.time().toString("HH:mm"),
         )
         sys_logger = configure_system_logging()
@@ -1000,6 +1187,36 @@ class BillingMainWindow:
         except Exception as exc:
             configure_system_logging().exception("Manual backup failed: %s", exc)
             QMessageBox.warning(self.window, "Backup Failed", str(exc))
+
+    def on_restore_database_backup(self) -> None:
+        start_dir = self.window.txtSetBackupDir.text().strip() or str(ROOT_DIR)
+        file_path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            "Select Backup File to Restore",
+            start_dir,
+            "Backup Files (*.json *.db);;All Files (*)",
+        )
+        if not file_path:
+            return
+        reply = QMessageBox.question(
+            self.window,
+            "Confirm Restore",
+            f"This will replace current database data with:\n{file_path}\n\nContinue?",
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            counts = restore_database_backup(file_path)
+            self.refresh_all()
+            total_rows = sum(counts.values())
+            QMessageBox.information(
+                self.window,
+                "Restore Complete",
+                f"Restored backup successfully ({total_rows} records across {len(counts)} tables).",
+            )
+        except Exception as exc:
+            configure_system_logging().exception("Restore failed: %s", exc)
+            QMessageBox.warning(self.window, "Restore Failed", str(exc))
 
     def _on_db_type_changed(self, db_type: str) -> None:
         w = self.window

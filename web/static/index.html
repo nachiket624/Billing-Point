@@ -86,9 +86,17 @@
     .page.active { display: block; }
     @media (max-width: 900px) {
       body { flex-direction: column; }
-      .topbar { display: flex; position: sticky; top: 0; z-index: 90; }
-      .sidebar { display: none; width: 100%; }
+      .topbar { display: flex; position: sticky; top: 0; z-index: 230; min-height: 52px; }
+      .sidebar {
+        display: none; position: fixed; top: 52px; left: 0; bottom: 0;
+        width: 260px; max-width: 82vw; z-index: 220;
+        box-shadow: 6px 0 28px rgba(15, 23, 42, 0.45); overflow-y: auto;
+        padding: 12px 10px;
+      }
       .sidebar.open { display: flex; }
+      .sidebar .brand, .sidebar .brand-sub, #sideLang { display: none; }
+      .nav-btn { padding: 12px 14px; font-size: 0.96rem; }
+      #mobileNavBackdrop.open { display: block !important; }
       .grid-4, .kpis { grid-template-columns: repeat(2, 1fr); gap: 10px; }
       .grid-2, .grid-half { grid-template-columns: 1fr; }
     }
@@ -111,16 +119,17 @@
   </style>
 </head>
 <body>
-  <div class="topbar">
-    <strong id="mobBrand">Billing Point</strong>
-    <div class="row">
-      <select id="mobLang" onchange="setLanguage(this.value)" style="min-height:32px; padding:4px 8px;">
+  <div class="topbar" style="gap:8px; flex-wrap:nowrap;">
+    <strong id="mobBrand" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1; min-width:0; font-size:1rem;">Billing Point</strong>
+    <div class="row" style="flex-wrap:nowrap; flex-shrink:0; gap:6px; align-items:center;">
+      <select id="mobLang" onchange="setLanguage(this.value)" style="min-height:32px; padding:4px 8px; width:auto; font-size:0.84rem;">
         <option value="en">English</option>
         <option value="mr">मराठी</option>
       </select>
-      <button class="btn" aria-label="Menu" title="Menu" style="padding:4px 10px; font-size:1.15rem; line-height:1;" onclick="document.querySelector('.sidebar').classList.toggle('open')">☰</button>
+      <button class="btn" aria-label="Menu" title="Menu" style="min-height:32px; padding:4px 10px; font-size:1.15rem; line-height:1; flex-shrink:0;" onclick="toggleMobileMenu()">☰</button>
     </div>
   </div>
+  <div id="mobileNavBackdrop" onclick="toggleMobileMenu(false)" style="display:none; position:fixed; inset:52px 0 0 0; background:rgba(15,23,42,0.5); z-index:210;"></div>
 
   <aside class="sidebar">
     <div class="brand" id="sideBrand">Billing Point</div>
@@ -794,6 +803,14 @@ async function logoutWeb() {
   document.getElementById('loginOverlay').style.display = 'flex';
 }
 
+function toggleMobileMenu(force) {
+  const sb = document.querySelector('.sidebar');
+  const bd = document.getElementById('mobileNavBackdrop');
+  const open = typeof force === 'boolean' ? force : !sb.classList.contains('open');
+  sb.classList.toggle('open', open);
+  if (bd) bd.classList.toggle('open', open);
+}
+
 function showPage(name, btn) {
   document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
   document.getElementById('page-' + name).classList.add('active');
@@ -801,7 +818,7 @@ function showPage(name, btn) {
     document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
   }
-  document.querySelector('.sidebar').classList.remove('open');
+  toggleMobileMenu(false);
 }
 
 async function refreshAll() {

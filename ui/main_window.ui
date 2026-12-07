@@ -82,6 +82,17 @@
         </widget>
        </item>
        <item>
+        <widget class="QComboBox" name="cmbUiScale">
+         <property name="toolTip"><string>Adjust UI Zoom / Scale (Ctrl++ / Ctrl+- / Ctrl+0)</string></property>
+         <item><property name="text"><string>Scale: 80%</string></property></item>
+         <item><property name="text"><string>Scale: 90%</string></property></item>
+         <item><property name="text"><string>Scale: 100%</string></property></item>
+         <item><property name="text"><string>Scale: 110%</string></property></item>
+         <item><property name="text"><string>Scale: 125%</string></property></item>
+         <item><property name="text"><string>Scale: 140%</string></property></item>
+        </widget>
+       </item>
+       <item>
         <widget class="QLabel" name="lblHeaderBadge">
          <property name="text"><string>Today: Rs. 0.00 | 0 Bills</string></property>
          <property name="wordWrap"><bool>true</bool></property>
@@ -173,7 +184,7 @@
           <property name="spacing"><number>14</number></property>
           <item>
            <widget class="QFrame" name="cardDashChart">
-            <property name="minimumSize"><size><width>520</width><height>300</height></size></property>
+            <property name="minimumSize"><size><width>320</width><height>280</height></size></property>
             <layout class="QVBoxLayout" name="verticalLayout_dChart">
              <property name="leftMargin"><number>16</number></property><property name="topMargin"><number>14</number></property><property name="rightMargin"><number>16</number></property><property name="bottomMargin"><number>14</number></property>
              <item>
@@ -1574,18 +1585,28 @@
              <item row="1" column="0"><widget class="QLabel" name="lblSetWebLogDir"><property name="text"><string>Web Logs Folder</string></property></widget></item>
              <item row="1" column="1"><widget class="QLineEdit" name="txtSetWebLogDir"><property name="placeholderText"><string>logs/web/</string></property></widget></item>
              <item row="1" column="2"><widget class="QPushButton" name="btnBrowseWebLogDir"><property name="text"><string>Browse...</string></property></widget></item>
+             <item row="1" column="3"><widget class="QLabel" name="lblSetBackupFreq"><property name="text"><string>Backup Frequency</string></property></widget></item>
+             <item row="1" column="4">
+              <widget class="QComboBox" name="cmbSetBackupFrequency">
+               <item><property name="text"><string>DAILY</string></property></item>
+               <item><property name="text"><string>HOURLY</string></property></item>
+               <item><property name="text"><string>WEEKLY</string></property></item>
+               <item><property name="text"><string>MONTHLY</string></property></item>
+              </widget>
+             </item>
              <item row="2" column="0"><widget class="QLabel" name="lblSetBackupDir"><property name="text"><string>DB Backup Folder</string></property></widget></item>
              <item row="2" column="1"><widget class="QLineEdit" name="txtSetBackupDir"><property name="placeholderText"><string>backups/</string></property></widget></item>
              <item row="2" column="2"><widget class="QPushButton" name="btnBrowseBackupDir"><property name="text"><string>Browse...</string></property></widget></item>
-             <item row="2" column="3"><widget class="QLabel" name="lblSetBackupTime"><property name="text"><string>Daily Backup Time</string></property></widget></item>
+             <item row="2" column="3"><widget class="QLabel" name="lblSetBackupTime"><property name="text"><string>Backup Time</string></property></widget></item>
              <item row="2" column="4"><widget class="QTimeEdit" name="timeSetBackupTime"><property name="displayFormat"><string>HH:mm</string></property></widget></item>
              <item row="3" column="0" colspan="2">
               <widget class="QCheckBox" name="chkSetAutoBackup">
-               <property name="text"><string>Enable Automatic Daily Database Backup</string></property>
+               <property name="text"><string>Enable Automatic Scheduled Backup</string></property>
                <property name="checked"><bool>true</bool></property>
               </widget>
              </item>
              <item row="3" column="2" colspan="3"><widget class="QLabel" name="lblSetLastBackupStatus"><property name="text"><string>Last Backup: Never</string></property></widget></item>
+             <item row="4" column="1"><widget class="QPushButton" name="btnRestoreBackup"><property name="text"><string>Restore from Backup...</string></property></widget></item>
              <item row="4" column="2"><widget class="QPushButton" name="btnBackupNow"><property name="text"><string>Backup Database Now</string></property></widget></item>
              <item row="4" column="3" colspan="2"><widget class="QPushButton" name="btnSaveLogsBackupSettings"><property name="text"><string>Save Logging &amp; Backup Settings</string></property></widget></item>
             </layout>

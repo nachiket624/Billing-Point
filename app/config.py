@@ -162,8 +162,10 @@ def get_logging_backup_config() -> dict[str, Any]:
         "backup_dir": os.getenv("BACKUP_DIR", str(ROOT_DIR / "backups")).strip()
         or str(ROOT_DIR / "backups"),
         "backup_enabled": os.getenv("BACKUP_ENABLED", "1").strip() not in ("0", "false", "False"),
+        "backup_frequency": (os.getenv("BACKUP_FREQUENCY", "DAILY").strip() or "DAILY").upper(),
         "backup_time": os.getenv("BACKUP_TIME", "21:00").strip() or "21:00",
         "last_backup_date": os.getenv("LAST_BACKUP_DATE", "").strip(),
+        "last_backup_at": os.getenv("LAST_BACKUP_AT", "").strip(),
     }
 
 
@@ -174,8 +176,10 @@ def save_logging_backup_config_to_env(
     log_level: str = "INFO",
     backup_dir: str,
     backup_enabled: bool = True,
+    backup_frequency: str = "DAILY",
     backup_time: str = "21:00",
     last_backup_date: str | None = None,
+    last_backup_at: str | None = None,
 ) -> dict[str, Any]:
     """Persist logging & backup settings to .env and update os.environ."""
     updates = {
@@ -184,9 +188,12 @@ def save_logging_backup_config_to_env(
         "LOG_LEVEL": (log_level or "INFO").strip().upper(),
         "BACKUP_DIR": (backup_dir or str(ROOT_DIR / "backups")).strip(),
         "BACKUP_ENABLED": "1" if backup_enabled else "0",
+        "BACKUP_FREQUENCY": (backup_frequency or "DAILY").strip().upper(),
         "BACKUP_TIME": (backup_time or "21:00").strip(),
     }
     if last_backup_date is not None:
         updates["LAST_BACKUP_DATE"] = last_backup_date.strip()
+    if last_backup_at is not None:
+        updates["LAST_BACKUP_AT"] = last_backup_at.strip()
     _write_env_updates(updates)
     return get_logging_backup_config()

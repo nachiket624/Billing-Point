@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from html import escape
 from types import SimpleNamespace
 from urllib.parse import quote
 
@@ -604,6 +605,7 @@ def format_return_bill_html(
       </table>
       <div style="margin-top: 14px; text-align: right; font-size: 11pt;">
         <b>{'Store Credit Issued' if (store and getattr(store, 'store_credit_enabled', False)) else 'Full Refund Given'}: Rs. {sales_return.refund_credit_amount:.2f}</b>
+        {f"<div style='margin-top:4px;font-size:9.5pt;color:#334155;'>{escape(sales_return.notes)}</div>" if sales_return.notes else ""}
       </div>
     </body></html>
     """

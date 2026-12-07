@@ -169,6 +169,12 @@
         <div class="card kpi udhaar"><div class="kpi-title" data-i18n="kpi_udhaar">TOTAL UDHAAR</div><div class="kpi-val" id="kpiUdhaar">Rs. 0.00</div></div>
         <div class="card kpi low"><div class="kpi-title" data-i18n="kpi_low_stock">LOW STOCK</div><div class="kpi-val" id="kpiLow">0 Items</div></div>
       </div>
+      <div class="grid-4">
+        <div class="card kpi"><div class="kpi-title">TODAY'S UPI</div><div class="kpi-val" id="kpiUpi">Rs. 0.00</div></div>
+        <div class="card kpi"><div class="kpi-title">TODAY'S CARD</div><div class="kpi-val" id="kpiCard">Rs. 0.00</div></div>
+        <div class="card kpi cash"><div class="kpi-title">TOTAL CASH (ALL TIME)</div><div class="kpi-val" id="kpiTotalCash">Rs. 0.00</div></div>
+        <div class="card kpi"><div class="kpi-title">TODAY'S COLLECTED</div><div class="kpi-val" id="kpiTodayCollected">Rs. 0.00</div></div>
+      </div>
       <div class="grid-2">
         <div class="card">
           <div class="row" style="justify-content:space-between; margin-bottom:10px;">
@@ -876,6 +882,10 @@ async function refreshAll() {
   document.getElementById('kpiCash').textContent = 'Rs. ' + dash.kpis.cash_in_hand.toFixed(2);
   document.getElementById('kpiUdhaar').textContent = 'Rs. ' + dash.kpis.total_udhaar.toFixed(2);
   document.getElementById('kpiLow').textContent = dash.kpis.low_stock_count + ' Items';
+  document.getElementById('kpiUpi').textContent = 'Rs. ' + Number(dash.kpis.upi_today || 0).toFixed(2);
+  document.getElementById('kpiCard').textContent = 'Rs. ' + Number(dash.kpis.card_today || 0).toFixed(2);
+  document.getElementById('kpiTotalCash').textContent = 'Rs. ' + Number(dash.kpis.total_cash || 0).toFixed(2);
+  document.getElementById('kpiTodayCollected').textContent = 'Rs. ' + Number(dash.kpis.today_collected || 0).toFixed(2);
   document.getElementById('tblDashLow').innerHTML = dash.low_stock.map(v => `<tr><td>${v.barcode}</td><td>${v.name} (${v.variant})</td><td>${v.stock_qty} ${v.unit_type}</td></tr>`).join('');
   document.getElementById('tblDashInv').innerHTML = dash.recent_invoices.map(i => `<tr><td><a href="#" onclick="event.preventDefault(); openInvoiceForEdit(${i.id});" title="Click to edit historical bill" style="color:#2563EB; font-weight:700; text-decoration:underline;">${i.invoice_number}</a></td><td>${i.customer_name}</td><td>${i.status}</td><td>Rs. ${i.grand_total.toFixed(2)}</td></tr>`).join('');
   document.getElementById('tblDashChg').innerHTML = dash.recent_changes.map(c => `<tr><td>${c.timestamp}</td><td>${c.document_ref}</td><td>${c.action}</td><td>${c.summary}</td></tr>`).join('');
@@ -1592,7 +1602,7 @@ async function processReturn() {
     const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
     retCart = []; renderRetCart();
     await refreshAll();
-    alert(`Return ${saved.return_number} saved successfully.`);
+    alert(`Return ${saved.return_number} saved successfully.${saved.notes ? '\n' + saved.notes : ''}`);
   } catch (err) {
     alert(err?.message || String(err));
   } finally {

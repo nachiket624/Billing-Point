@@ -1438,6 +1438,7 @@ class BillingMainWindow:
             svc = BillingService(session)
             rep = ReportsService(session)
             daily = rep.daily_sales_summary()
+            breakdown = rep.payment_mode_breakdown()
             customers = svc.list_customers()
             total_udhaar = sum((c.udhaar_balance for c in customers), Decimal("0.00"))
             low_stock = svc.list_low_stock_variants()
@@ -1448,6 +1449,13 @@ class BillingMainWindow:
             w.lblDashCashVal.setText(f"Rs. {daily['cash_in_hand']:.2f}")
             w.lblDashUdhaarVal.setText(f"Rs. {total_udhaar:.2f}")
             w.lblDashLowStockVal.setText(f"{len(low_stock)} Items")
+            w.lblDashUpiVal.setText(f"Rs. {daily['upi_total']:.2f}")
+            w.lblDashCardVal.setText(f"Rs. {daily['card_total']:.2f}")
+            w.lblDashTotalCashVal.setText(f"Rs. {breakdown['Cash']:.2f}")
+            today_collected = (
+                daily["cash_in_hand"] + daily["upi_total"] + daily["card_total"]
+            )
+            w.lblDashTodayCollectedVal.setText(f"Rs. {today_collected:.2f}")
 
             w.tblDashRecentInvoices.setSortingEnabled(False)
             w.tblDashRecentInvoices.setRowCount(0)
@@ -2649,7 +2657,13 @@ class BillingMainWindow:
                     brand=self.window.txtInvBrand.text().strip(),
                     fabric=self.window.txtInvFabric.text().strip(),
                     unit_type=self.window.txtInvUnit.text().strip() or "PCS",
-                    gst_rate=Decimal(self.window.cmbInvGst.currentText()),
+                    gst_rate=Decimal(
+                        self.window.cmbInvGst.currentText()
+                        .replace("GST:", "")
+                        .replace("%", "")
+                        .strip()
+                        or "0"
+                    ),
                     barcode=self.window.txtInvBarcode.text(),
                     size=self.window.txtInvSize.text() or "Free",
                     colour=self.window.txtInvColour.text() or "Default",

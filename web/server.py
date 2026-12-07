@@ -310,6 +310,7 @@ def get_dashboard() -> dict[str, Any]:
         svc = BillingService(session)
         rep = ReportsService(session)
         daily = rep.daily_sales_summary()
+        breakdown = rep.payment_mode_breakdown()
         customers = svc.list_customers()
         low_stock = svc.list_low_stock_variants()
         invoices = svc.list_invoices()[:10]
@@ -320,6 +321,12 @@ def get_dashboard() -> dict[str, Any]:
                 "today_sales": float(daily["total_sales"]),
                 "invoice_count": daily["invoice_count"],
                 "cash_in_hand": float(daily["cash_in_hand"]),
+                "upi_today": float(daily["upi_total"]),
+                "card_today": float(daily["card_total"]),
+                "total_cash": float(breakdown["Cash"]),
+                "today_collected": float(
+                    daily["cash_in_hand"] + daily["upi_total"] + daily["card_total"]
+                ),
                 "total_udhaar": float(
                     sum((c.udhaar_balance for c in customers), Decimal("0.00"))
                 ),

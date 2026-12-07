@@ -761,6 +761,122 @@ def test_exchange_price_difference_deducts_udhaar_or_cash_refund(db_session):
     assert cust_cash.udhaar_balance == Decimal("0.00")
 
 
+def test_15_item_30000_bill_partial_and_full_return_udhaar_and_cash_refund(db_session):
+    from app.services.billing_service import ReturnLineInput
+
+    svc = BillingService(db_session)
+    variants = [
+        svc.create_product_with_variant(
+            name=f"Item {idx}",
+            category="Saree",
+            brand="Nalli",
+            fabric="Silk",
+            unit_type="PCS",
+            gst_rate=Decimal("0.00"),
+            sku=f"IT-{idx:02d}",
+            barcode=f"8996{idx:03d}",
+            size="Free",
+            colour="Red",
+            purchase_price=Decimal("1200.00"),
+            selling_price=Decimal("2000.00"),
+            stock_qty=Decimal("20.00"),
+        )
+        for idx in range(1, 16)
+    ]
+
+    # Scenario 1: 15 items = 30,000 total; paid 2,000 cash + 28,000 Udhaar; return all 15 -> Udhaar=0, Cash Refund=2,000
+    c1 = svc.create_customer(name="Full 15 Return", phone="9000077001")
+    inv1 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00")) for v in variants],
+        customer_id=c1.id,
+        paid_cash=Decimal("2000.00"),
+    )
+    assert inv1.grand_total == Decimal("30000.00")
+    assert c1.udhaar_balance == Decimal("28000.00")
+    ret1 = svc.create_multi_sales_return(
+        invoice_id=inv1.id,
+        lines=[
+            ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")
+            for v in variants
+        ],
+        deduct_from_udhaar=True,
+    )
+    assert ret1.refund_credit_amount == Decimal("30000.00")
+    assert c1.udhaar_balance == Decimal("0.00")
+    assert "Udhaar Deducted: Rs. 28000.00 | Cash Refund: Rs. 2000.00" in (ret1.notes or "")
+
+    # Scenario 2: Partial return (5 items = 10,000) -> Udhaar=18,000, Cash=0; then remaining 10 (20,000) -> Udhaar=0, Cash=2,000
+    c2 = svc.create_customer(name="Split 15 Return", phone="9000077002")
+    inv2 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00")) for v in variants],
+        customer_id=c2.id,
+        paid_cash=Decimal("2000.00"),
+    )
+    ret2a = svc.create_multi_sales_return(
+        invoice_id=inv2.id,
+        lines=[
+            ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")
+            for v in variants[:5]
+        ],
+        deduct_from_udhaar=True,
+    )
+    assert c2.udhaar_balance == Decimal("18000.00")
+    assert "Udhaar Deducted: Rs. 10000.00 | Cash Refund: Rs. 0.00" in (ret2a.notes or "")
+    ret2b = svc.create_multi_sales_return(
+        invoice_id=inv2.id,
+        lines=[
+            ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")
+            for v in variants[5:]
+        ],
+        deduct_from_udhaar=True,
+    )
+    assert c2.udhaar_balance == Decimal("0.00")
+    assert "Udhaar Deducted: Rs. 18000.00 | Cash Refund: Rs. 2000.00" in (ret2b.notes or "")
+
+    # Scenario 3: Customer paid 10,000 Udhaar later (Udhaar=18,000), then returns all 15 -> Udhaar=0, Cash Refund=12,000
+    c3 = svc.create_customer(name="PaidThenReturn", phone="9000077003")
+    inv3 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00")) for v in variants],
+        customer_id=c3.id,
+        paid_cash=Decimal("2000.00"),
+    )
+    svc.record_udhaar_payment(c3.id, Decimal("10000.00"), payment_mode="CASH")
+    assert c3.udhaar_balance == Decimal("18000.00")
+    ret3 = svc.create_multi_sales_return(
+        invoice_id=inv3.id,
+        lines=[
+            ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")
+            for v in variants
+        ],
+        deduct_from_udhaar=True,
+    )
+    assert c3.udhaar_balance == Decimal("0.00")
+    assert "Udhaar Deducted: Rs. 18000.00 | Cash Refund: Rs. 12000.00" in (ret3.notes or "")
+
+    # Scenario 4: Bill with bill_discount=1500 (30,000 - 1,500 = 28,500; paid 2,000 cash + 26,500 Udhaar)
+    c4 = svc.create_customer(name="Discounted 15", phone="9000077004")
+    inv4 = svc.create_pos_invoice(
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("1.00")) for v in variants],
+        customer_id=c4.id,
+        bill_discount=Decimal("1500.00"),
+        paid_cash=Decimal("2000.00"),
+    )
+    assert inv4.grand_total == Decimal("28500.00")
+    assert c4.udhaar_balance == Decimal("26500.00")
+    ret4 = svc.create_multi_sales_return(
+        invoice_id=inv4.id,
+        lines=[
+            ReturnLineInput(returned_variant_id=v.id, quantity=Decimal("1.00"), action_type="RETURN_CREDIT")
+            for v in variants
+        ],
+        deduct_from_udhaar=True,
+    )
+    assert ret4.refund_credit_amount == Decimal("28500.00")
+    assert c4.udhaar_balance == Decimal("0.00")
+    assert "Udhaar Deducted: Rs. 26500.00 | Cash Refund: Rs. 2000.00" in (ret4.notes or "")
+
+
+
 
 
 

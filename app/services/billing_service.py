@@ -1265,6 +1265,14 @@ class BillingService:
         return_items: list[SalesReturnItem] = []
         total_credit = Decimal("0.00")
         actions_used: set[str] = set()
+        gross_items_total = sum(
+            (_q(i.line_total) for i in invoice.items), Decimal("0.00")
+        )
+        discount_ratio = (
+            (invoice.grand_total / gross_items_total)
+            if invoice.bill_discount > 0 and gross_items_total > 0
+            else Decimal("1")
+        )
 
         for line in lines:
             ret_variant = self.session.scalar(
@@ -1299,8 +1307,8 @@ class BillingService:
                 )
             batch_returned[line.returned_variant_id] = _q(in_batch + qty)
 
-            unit_effective = _q(matching_item.line_total / matching_item.quantity)
-            refund_amount = _q(unit_effective * qty)
+            unit_effective = matching_item.line_total / matching_item.quantity
+            refund_amount = _q(unit_effective * qty * discount_ratio)
             ret_variant.stock_qty = _q(ret_variant.stock_qty + qty)
 
             actions_used.add(line.action_type)
@@ -1349,6 +1357,8 @@ class BillingService:
                 )
             )
 
+        udhaar_reduced = Decimal("0.00")
+        leftover_credit = total_credit
         if total_credit > 0:
             if deduct_from_udhaar and invoice.customer.udhaar_balance > 0:
                 udhaar_reduced = min(invoice.customer.udhaar_balance, total_credit)
@@ -1356,12 +1366,21 @@ class BillingService:
                     invoice.customer.udhaar_balance - udhaar_reduced
                 )
                 leftover_credit = _q(total_credit - udhaar_reduced)
-            else:
-                leftover_credit = total_credit
             if leftover_credit > 0 and credit_enabled:
                 invoice.customer.store_credit_balance = _q(
                     invoice.customer.store_credit_balance + leftover_credit
                 )
+
+        settlement_note = None
+        if udhaar_reduced > 0:
+            rem_label = "Store Credit" if credit_enabled else "Cash Refund"
+            settlement_note = (
+                f"Udhaar Deducted: Rs. {udhaar_reduced:.2f} | "
+                f"{rem_label}: Rs. {leftover_credit:.2f}"
+            )
+        combined_notes = " | ".join(
+            p for p in [notes.strip() if notes else "", settlement_note or ""] if p
+        ) or None
 
         overall_type = (
             "MIXED"
@@ -1379,7 +1398,7 @@ class BillingService:
             customer_id=invoice.customer_id,
             return_type=overall_type,
             refund_credit_amount=total_credit,
-            notes=notes.strip() if notes else None,
+            notes=combined_notes,
             items=return_items,
         )
         self.session.add(sales_return)

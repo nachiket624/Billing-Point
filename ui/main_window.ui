@@ -847,20 +847,21 @@
             </layout>
            </item>
            <item>
-            <layout class="QHBoxLayout" name="horizontalLayout_retForm">
-             <property name="spacing"><number>10</number></property>
-             <item><widget class="QComboBox" name="cmbRetInvoice"/></item>
-             <item><widget class="QComboBox" name="cmbRetVariant"/></item>
-             <item><widget class="QDoubleSpinBox" name="spnRetQty"><property name="prefix"><string>Qty: </string></property><property name="decimals"><number>0</number></property><property name="minimum"><double>1.00</double></property><property name="value"><double>1.00</double></property></widget></item>
-             <item>
+            <layout class="QGridLayout" name="gridLayout_retForm">
+             <property name="horizontalSpacing"><number>10</number></property>
+             <property name="verticalSpacing"><number>8</number></property>
+             <item row="0" column="0"><widget class="QComboBox" name="cmbRetInvoice"/></item>
+             <item row="0" column="1"><widget class="QComboBox" name="cmbRetVariant"/></item>
+             <item row="0" column="2"><widget class="QDoubleSpinBox" name="spnRetQty"><property name="prefix"><string>Qty: </string></property><property name="decimals"><number>0</number></property><property name="minimum"><double>1.00</double></property><property name="value"><double>1.00</double></property></widget></item>
+             <item row="0" column="3">
               <widget class="QComboBox" name="cmbRetType">
                <item><property name="text"><string>RETURN_CREDIT</string></property></item>
                <item><property name="text"><string>EXCHANGE</string></property></item>
               </widget>
              </item>
-             <item><widget class="QComboBox" name="cmbExchVariant"/></item>
-             <item><widget class="QPushButton" name="btnAddRetLine"><property name="text"><string>+ Add Line</string></property></widget></item>
-             <item><widget class="QPushButton" name="btnProcessReturn"><property name="text"><string>Process Return / Exchange</string></property></widget></item>
+             <item row="0" column="4"><widget class="QComboBox" name="cmbExchVariant"/></item>
+             <item row="1" column="0"><widget class="QPushButton" name="btnAddRetLine"><property name="text"><string>+ Add Line</string></property></widget></item>
+             <item row="1" column="1" colspan="4"><widget class="QPushButton" name="btnProcessReturn"><property name="text"><string>Save Return / Exchange</string></property></widget></item>
             </layout>
            </item>
            <item>

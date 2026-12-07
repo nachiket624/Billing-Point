@@ -1348,10 +1348,19 @@ class BillingService:
                 )
             )
 
-        if total_credit > 0 and credit_enabled:
-            invoice.customer.store_credit_balance = _q(
-                invoice.customer.store_credit_balance + total_credit
-            )
+        if total_credit > 0:
+            if invoice.customer.udhaar_balance > 0:
+                udhaar_reduced = min(invoice.customer.udhaar_balance, total_credit)
+                invoice.customer.udhaar_balance = _q(
+                    invoice.customer.udhaar_balance - udhaar_reduced
+                )
+                leftover_credit = _q(total_credit - udhaar_reduced)
+            else:
+                leftover_credit = total_credit
+            if leftover_credit > 0 and credit_enabled:
+                invoice.customer.store_credit_balance = _q(
+                    invoice.customer.store_credit_balance + leftover_credit
+                )
 
         overall_type = (
             "MIXED"

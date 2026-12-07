@@ -147,6 +147,7 @@ class BillingMainWindow:
         self.cart_lines: list[PosLineInput] = []
         self.return_cart_lines: list[ReturnLineInput] = []
         self.return_multi_mode: bool = False
+        self._processing_return: bool = False
         self.last_invoice_id: int | None = None
         self.editing_invoice_id: int | None = None
         self.current_grand_total: Decimal = Decimal("0.00")
@@ -940,6 +941,7 @@ class BillingMainWindow:
         w.btnSegRetMulti.clicked.connect(lambda: self.set_return_segment("multi"))
         w.btnAddRetLine.clicked.connect(self.on_add_return_line)
         w.btnPrintReturnBill.clicked.connect(self.on_print_return_bill)
+        w.cmbRetInvoice.currentIndexChanged.connect(self.refresh_ret_invoice_variants)
 
         w.btnAddCustomer.clicked.connect(self.on_add_customer)
         w.btnUpdateCustomer.clicked.connect(self.on_update_customer)
@@ -2959,51 +2961,92 @@ class BillingMainWindow:
         for c_idx, val in enumerate([ret_txt, str(int(qty)), action_type, ex_txt]):
             tbl.setItem(row_idx, c_idx, QTableWidgetItem(val))
 
-    def refresh_returns(self) -> None:
-        self.window.cmbRetInvoice.clear()
-        self.window.cmbPosEditInvoice.clear()
+    def refresh_ret_invoice_variants(self) -> None:
         self.window.cmbRetVariant.clear()
-        tbl = self.window.tblReturns
-        tbl.setSortingEnabled(False)
-        tbl.setRowCount(0)
-        with session_scope() as session:
-            svc = BillingService(session)
-            for inv in svc.list_invoices():
-                label = f"{inv.invoice_number} - {inv.customer.name}"
-                self.window.cmbRetInvoice.addItem(label, inv.id)
-                self.window.cmbPosEditInvoice.addItem(label, inv.id)
-            for v in svc.search_variants(""):
-                self.window.cmbRetVariant.addItem(
-                    f"{v.barcode} - {v.product.name} ({v.size}/{v.colour})", v.id
-                )
-            for row_idx, r in enumerate(svc.list_sales_returns()):
-                tbl.insertRow(row_idx)
-                details = "; ".join(
-                    f"{it.action_type}: {it.variant.product.name if it.variant else it.variant_id}"
-                    + (
-                        f" -> {it.exchange_variant.product.name}"
-                        if it.exchange_variant
-                        else ""
-                    )
-                    for it in r.items
-                )
-                vals = [
-                    str(r.id),
-                    r.return_number,
-                    r.invoice.invoice_number,
-                    r.customer.name,
-                    r.return_type,
-                    details,
-                    f"{r.refund_credit_amount:.2f}",
-                ]
-                for col_idx, val in enumerate(vals):
-                    tbl.setItem(row_idx, col_idx, QTableWidgetItem(val))
-        tbl.setSortingEnabled(True)
-
-    def on_process_return(self) -> None:
         inv_id = self.window.cmbRetInvoice.currentData()
         if not inv_id:
             return
+        with session_scope() as session:
+            svc = BillingService(session)
+            inv = svc.get_invoice(int(inv_id))
+            if not inv:
+                return
+            seen_variants: set[int] = set()
+            for item in inv.items:
+                if item.variant_id in seen_variants or not item.variant:
+                    continue
+                seen_variants.add(item.variant_id)
+                v = item.variant
+                rem = svc.get_remaining_return_qty(inv.id, v.id)
+                status = (
+                    f"Rem: {int(rem)}/{int(item.quantity)}"
+                    if rem > 0
+                    else "Already Returned"
+                )
+                self.window.cmbRetVariant.addItem(
+                    f"{v.barcode} - {v.product.name} ({v.size}/{v.colour}) [{status}]",
+                    v.id,
+                )
+
+    def refresh_returns(self) -> None:
+        self.window.cmbRetInvoice.blockSignals(True)
+        try:
+            self.window.cmbRetInvoice.clear()
+            self.window.cmbPosEditInvoice.clear()
+            tbl = self.window.tblReturns
+            tbl.setSortingEnabled(False)
+            tbl.setRowCount(0)
+            with session_scope() as session:
+                svc = BillingService(session)
+                for inv in svc.list_invoices():
+                    label = f"{inv.invoice_number} - {inv.customer.name}"
+                    self.window.cmbRetInvoice.addItem(label, inv.id)
+                    self.window.cmbPosEditInvoice.addItem(label, inv.id)
+                for row_idx, r in enumerate(svc.list_sales_returns()):
+                    tbl.insertRow(row_idx)
+                    details = "; ".join(
+                        f"{it.action_type}: {it.variant.product.name if it.variant else it.variant_id}"
+                        + (
+                            f" -> {it.exchange_variant.product.name}"
+                            if it.exchange_variant
+                            else ""
+                        )
+                        for it in r.items
+                    )
+                    vals = [
+                        str(r.id),
+                        r.return_number,
+                        r.invoice.invoice_number,
+                        r.customer.name,
+                        r.return_type,
+                        details,
+                        f"{r.refund_credit_amount:.2f}",
+                    ]
+                    for col_idx, val in enumerate(vals):
+                        tbl.setItem(row_idx, col_idx, QTableWidgetItem(val))
+            tbl.setSortingEnabled(True)
+        finally:
+            self.window.cmbRetInvoice.blockSignals(False)
+        self.refresh_ret_invoice_variants()
+
+    def on_process_return(self) -> None:
+        if self._processing_return:
+            return
+        inv_id = self.window.cmbRetInvoice.currentData()
+        if not inv_id:
+            QMessageBox.warning(
+                self.window, "Select Invoice", "Please select an invoice first."
+            )
+            return
+        if self.return_multi_mode and not self.return_cart_lines:
+            QMessageBox.warning(
+                self.window,
+                "Empty Return Cart",
+                "Please click '+ Add Line' to add at least one item before saving.",
+            )
+            return
+        self._processing_return = True
+        self.window.btnProcessReturn.setEnabled(False)
         try:
             with session_scope() as session:
                 svc = BillingService(session)
@@ -3015,6 +3058,11 @@ class BillingMainWindow:
                     ret_var_id = self.window.cmbRetVariant.currentData()
                     exch_var_id = self.window.cmbExchVariant.currentData()
                     if not ret_var_id:
+                        QMessageBox.warning(
+                            self.window,
+                            "Select Item",
+                            "Please select an item to return.",
+                        )
                         return
                     ret = svc.create_sales_return(
                         invoice_id=int(inv_id),
@@ -3028,8 +3076,13 @@ class BillingMainWindow:
             self.window.tblRetCart.setRowCount(0)
             self.refresh_all()
             self._open_return_bill_preview(ret_id)
+        except ValueError as exc:
+            QMessageBox.warning(self.window, "Return Error", str(exc))
         except Exception as exc:
             QMessageBox.critical(self.window, "Return Error", str(exc))
+        finally:
+            self._processing_return = False
+            self.window.btnProcessReturn.setEnabled(True)
 
     def on_print_return_bill(self) -> None:
         row = self.window.tblReturns.currentRow()

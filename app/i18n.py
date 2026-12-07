@@ -69,7 +69,7 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_seg_ret_single": "Single Item Return/Exchange",
         "btn_seg_ret_multi": "Multi-Item Return + Exchange",
         "btn_add_ret_line": "+ Add Return Line",
-        "btn_process_return": "Process Return / Exchange",
+        "btn_process_return": "Save Return / Exchange",
         "btn_print_return_bill": "Print Return Bill",
         "btn_seg_add_cust": "Add / Edit Customer",
         "btn_seg_settle_udhaar": "Settle Udhaar",

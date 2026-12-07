@@ -399,7 +399,7 @@
           <select id="retType"><option>RETURN_CREDIT</option><option>EXCHANGE</option></select>
           <select id="retExchVariant"></select>
           <button id="btnAddRetLine" class="btn" style="display:none;" onclick="addRetLine()">+ Add Line</button>
-          <button class="btn btn-primary" onclick="processReturn()">Process Return / Exchange</button>
+          <button id="btnSaveReturn" class="btn btn-primary" onclick="processReturn()">Save Return / Exchange</button>
         </div>
         <div id="boxRetMulti" style="display:none; margin-top:10px;">
           <table><thead><tr><th>Returned</th><th>Qty</th><th>Action</th><th>Exchange With</th><th></th></tr></thead><tbody id="tblRetCart"></tbody></table>
@@ -1485,7 +1485,7 @@ async function recordPurchase() {
   await refreshAll();
 }
 
-let retMultiMode = false, retCart = [];
+let retMultiMode = false, retCart = [], isProcessingReturn = false;
 
 function setRetSegment(mode) {
   retMultiMode = mode === 'multi';
@@ -1519,20 +1519,36 @@ function renderRetCart() {
 }
 
 async function processReturn() {
+  if (isProcessingReturn) return;
   const invId = parseInt(document.getElementById('retInvoice').value, 10);
-  const payload = retMultiMode && retCart.length
-    ? { invoice_id: invId, lines: retCart }
-    : {
-        invoice_id: invId,
-        returned_variant_id: parseInt(document.getElementById('retVariant').value, 10),
-        quantity: parseInt(document.getElementById('retQty').value || '1', 10),
-        return_type: document.getElementById('retType').value,
-        exchange_variant_id: parseInt(document.getElementById('retExchVariant').value, 10),
-      };
-  const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
-  retCart = []; renderRetCart();
-  await refreshAll();
-  window.open(`/api/returns/${saved.id}/print`, '_blank');
+  if (!invId) { alert('Please select an invoice first.'); return; }
+  if (retMultiMode && !retCart.length) {
+    alert("Please click '+ Add Line' to add at least one item before saving.");
+    return;
+  }
+  const btn = document.getElementById('btnSaveReturn');
+  isProcessingReturn = true;
+  if (btn) btn.disabled = true;
+  try {
+    const payload = retMultiMode && retCart.length
+      ? { invoice_id: invId, lines: retCart }
+      : {
+          invoice_id: invId,
+          returned_variant_id: parseInt(document.getElementById('retVariant').value, 10),
+          quantity: parseInt(document.getElementById('retQty').value || '1', 10),
+          return_type: document.getElementById('retType').value,
+          exchange_variant_id: parseInt(document.getElementById('retExchVariant').value, 10),
+        };
+    const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
+    retCart = []; renderRetCart();
+    await refreshAll();
+    window.open(`/api/returns/${saved.id}/print`, '_blank');
+  } catch (err) {
+    alert(err?.message || String(err));
+  } finally {
+    isProcessingReturn = false;
+    if (btn) btn.disabled = false;
+  }
 }
 
 function renderCustomerTables() {

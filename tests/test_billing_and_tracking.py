@@ -598,6 +598,70 @@ def test_prevent_duplicate_or_excess_sales_return(db_session):
         )
 
 
+def test_return_reduces_udhaar_balance_and_blocks_repeat_item(db_session):
+    svc = BillingService(db_session)
+    cust = svc.create_customer(name="Udhaar Return Cust", phone="9000077777")
+    v1 = svc.create_product_with_variant(
+        name="Product One",
+        category="Kurtis",
+        brand="Biba",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="P1-01",
+        barcode="899401",
+        size="M",
+        colour="Blue",
+        purchase_price=Decimal("400.00"),
+        selling_price=Decimal("600.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    v2 = svc.create_product_with_variant(
+        name="Product Two",
+        category="Kurtis",
+        brand="Biba",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="P2-01",
+        barcode="899402",
+        size="L",
+        colour="Green",
+        purchase_price=Decimal("300.00"),
+        selling_price=Decimal("400.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    # Bill total = 1000.00, paid 200.00 => Udhaar = 800.00
+    inv = svc.create_pos_invoice(
+        lines=[
+            PosLineInput(variant_id=v1.id, quantity=Decimal("1.00")),
+            PosLineInput(variant_id=v2.id, quantity=Decimal("1.00")),
+        ],
+        customer_id=cust.id,
+        paid_cash=Decimal("200.00"),
+    )
+    assert cust.udhaar_balance == Decimal("800.00")
+
+    # Return Product One (600.00) -> Udhaar drops from 800.00 to 200.00
+    svc.create_sales_return(
+        invoice_id=inv.id,
+        returned_variant_id=v1.id,
+        quantity=Decimal("1.00"),
+        return_type="RETURN_CREDIT",
+    )
+    assert cust.udhaar_balance == Decimal("200.00")
+
+    # Retrying Product One must fail with clear message
+    with pytest.raises(ValueError, match="already been fully returned"):
+        svc.create_sales_return(
+            invoice_id=inv.id,
+            returned_variant_id=v1.id,
+            quantity=Decimal("1.00"),
+            return_type="RETURN_CREDIT",
+        )
+
+
+
 
 
 

@@ -46,6 +46,15 @@
     .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; max-width: 100%; overflow-x: auto; min-width: 0; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
     .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
     .fld label { font-size: 0.76rem; font-weight: 700; color: #475569; }
+    .fld input, .fld select { width: 100%; min-width: 0; }
+    .fld-split-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .fld-split-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .inv-span-wide { grid-column: span 2; }
+    .inv-span-full-mobile { min-width: 0; }
+    @media (max-width: 1160px) {
+      .inv-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+      .inv-span-wide, .inv-span-full-mobile { grid-column: 1 / -1; }
+    }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
     .badge-ok { background: #DCFCE7; color: #166534; }
     .badge-low { background: #FEF3C7; color: #92400E; }
@@ -113,7 +122,8 @@
       .sidebar .brand, .sidebar .brand-sub, #sideLang { display: none; }
       .nav-btn { padding: 12px 14px; font-size: 0.96rem; }
       #mobileNavBackdrop.open { display: block !important; }
-      .grid-4, .kpis { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+      .grid-4, .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .inv-span-wide, .inv-span-full-mobile { grid-column: 1 / -1; }
       .grid-2, .grid-half { grid-template-columns: 1fr; }
     }
     @media (max-width: 600px) {
@@ -327,14 +337,14 @@
     <section id="page-inventory" class="page">
       <h2 style="margin-top:0;" data-i18n="page_inventory">Products & Stock</h2>
       <div class="card">
-        <div class="grid-4" style="margin-bottom:10px;">
+        <div class="grid-4 inv-form-grid" style="margin-bottom:10px;">
           <div class="fld"><label>Product Name *</label><input id="invName" placeholder="e.g. Banarasi Saree" /></div>
           <div class="fld"><label>Category</label><input id="invCategory" list="invCatList" value="Saree" placeholder="Pick or type category" /></div>
           <div class="fld"><label>Brand</label><input id="invBrand" list="invBrandList" placeholder="Pick or type brand" /></div>
           <div class="fld"><label>Unit &amp; GST</label>
-            <div class="row" style="gap:6px; flex-wrap:nowrap;">
-              <input id="invUnit" value="PCS" placeholder="PCS/MTR" style="flex:1;" />
-              <select id="invGstRate" style="flex:1;" title="GST Rate">
+            <div class="fld-split-2">
+              <input id="invUnit" value="PCS" placeholder="PCS/MTR" />
+              <select id="invGstRate" title="GST Rate">
                 <option value="5">GST: 5%</option>
                 <option value="12">GST: 12%</option>
                 <option value="18">GST: 18%</option>
@@ -342,24 +352,24 @@
               </select>
             </div>
           </div>
-          <div class="fld" style="grid-column: span 2;"><label>Barcode (Scan predefined or Auto-generate)</label>
+          <div class="fld inv-span-wide"><label>Barcode (Scan predefined or Auto-generate)</label>
             <div class="row" style="gap:6px; flex-wrap:nowrap;">
-              <input id="invBarcode" style="flex:1;" placeholder="Barcode (Scan or Auto)" oninput="checkInvBarcodeDuplicate(false)" />
-              <button type="button" class="btn btn-sm" onclick="openScanner('inventory')" title="Scan predefined barcode">📷 Scan</button>
-              <button type="button" class="btn btn-sm" onclick="autoInvBarcode()" title="Auto-generate barcode">Auto</button>
+              <input id="invBarcode" style="flex:1; min-width:0;" placeholder="Barcode (Scan or Auto)" oninput="checkInvBarcodeDuplicate(false)" />
+              <button type="button" class="btn btn-sm" onclick="openScanner('inventory')" title="Scan predefined barcode" style="white-space:nowrap;">📷 Scan</button>
+              <button type="button" class="btn btn-sm" onclick="autoInvBarcode()" title="Auto-generate barcode" style="white-space:nowrap;">Auto</button>
             </div>
           </div>
-          <div class="fld"><label>Size / Colour</label>
-            <div class="row" style="gap:6px; flex-wrap:nowrap;">
-              <input id="invSize" value="Free" placeholder="Size" style="flex:1;" />
-              <input id="invColour" value="Default" placeholder="Colour" style="flex:1;" />
+          <div class="fld inv-span-full-mobile"><label>Size / Colour</label>
+            <div class="fld-split-2">
+              <input id="invSize" value="Free" placeholder="Size" />
+              <input id="invColour" value="Default" placeholder="Colour" />
             </div>
           </div>
-          <div class="fld"><label>Cost, MRP &amp; Stock</label>
-            <div class="row" style="gap:6px; flex-wrap:nowrap;">
-              <input id="invCostPrice" type="number" min="0" placeholder="Cost" style="flex:1;" title="Cost Price Rs." />
-              <input id="invPrice" type="number" min="0" placeholder="MRP *" style="flex:1;" title="Selling MRP Rs." />
-              <input id="invStock" type="number" min="0" placeholder="Stock" style="flex:1;" title="Opening Stock" />
+          <div class="fld inv-span-full-mobile"><label>Cost, MRP &amp; Stock</label>
+            <div class="fld-split-3">
+              <input id="invCostPrice" type="number" min="0" placeholder="Cost" title="Cost Price Rs." />
+              <input id="invPrice" type="number" min="0" placeholder="MRP *" title="Selling MRP Rs." />
+              <input id="invStock" type="number" min="0" placeholder="Stock" title="Opening Stock" />
             </div>
           </div>
         </div>

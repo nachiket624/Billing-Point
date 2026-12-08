@@ -269,9 +269,28 @@ QLineEdit#txtChangeDocSearch:hover {
     background-color: #FFFFFF;
 }
 
+QComboBox {
+    padding-right: 28px;
+}
+
 QComboBox::drop-down {
-    border: none;
-    width: 24px;
+    subcontrol-origin: padding;
+    subcontrol-position: top right;
+    width: 26px;
+    border-left: 1px solid #E2E8F0;
+    border-top-right-radius: 8px;
+    border-bottom-right-radius: 8px;
+    background-color: #F1F5F9;
+}
+
+QComboBox::drop-down:hover {
+    background-color: #E2E8F0;
+}
+
+QComboBox::down-arrow {
+    image: url("__CHEVRON_DOWN__");
+    width: 12px;
+    height: 12px;
 }
 
 QDoubleSpinBox::up-button,

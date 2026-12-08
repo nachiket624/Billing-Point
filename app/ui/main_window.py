@@ -276,7 +276,12 @@ class BillingMainWindow:
             app.setPalette(pal)
         qss_path = Path(__file__).resolve().parent / "styles.qss"
         if qss_path.exists():
-            qss = qss_path.read_text(encoding="utf-8")
+            chevron_url = (
+                Path(__file__).resolve().parent / "chevron-down.svg"
+            ).as_posix()
+            qss = qss_path.read_text(encoding="utf-8").replace(
+                "__CHEVRON_DOWN__", chevron_url
+            )
             if isinstance(app, QApplication):
                 app.setStyleSheet(qss)
             else:

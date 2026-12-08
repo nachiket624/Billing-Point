@@ -876,6 +876,112 @@ def test_15_item_30000_bill_partial_and_full_return_udhaar_and_cash_refund(db_se
     assert "Udhaar Deducted: Rs. 26500.00 | Cash Refund: Rs. 2000.00" in (ret4.notes or "")
 
 
+def test_duplicate_product_barcode_warning(db_session):
+    svc = BillingService(db_session)
+    svc.create_product_with_variant(
+        name="Paithani Saree",
+        category="Saree",
+        brand="Yeola",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        sku="PAI-01",
+        barcode="PREDEF-99001",
+        size="Free",
+        colour="Gold",
+        purchase_price=Decimal("4000.00"),
+        selling_price=Decimal("6500.00"),
+        stock_qty=Decimal("3.00"),
+    )
+    with pytest.raises(ValueError, match="already exists in inventory.*Paithani Saree"):
+        svc.create_product_with_variant(
+            name="Another Saree",
+            category="Saree",
+            brand="Yeola",
+            fabric="Silk",
+            unit_type="PCS",
+            gst_rate=Decimal("5.00"),
+            sku="PAI-02",
+            barcode="PREDEF-99001",
+            size="Free",
+            colour="Red",
+            purchase_price=Decimal("3500.00"),
+            selling_price=Decimal("5500.00"),
+            stock_qty=Decimal("2.00"),
+        )
+
+
+def test_100_customers_end_to_end_workflow(db_session):
+    svc = BillingService(db_session, actor="qa")
+    custs = []
+    for i in range(1, 101):
+        custs.append(
+            svc.create_customer(
+                name=f"Sample Customer {i:03d}",
+                phone=f"98000{i:05d}",
+                opening_udhaar=Decimal("500.00") if i % 2 == 0 else Decimal("0.00"),
+                udhaar_reminder_enabled=(i % 5 != 0),
+                next_reminder_date=date.today() if i % 4 == 0 else None,
+            )
+        )
+    assert len(svc.list_customers()) == 100
+    assert len(svc.list_customers("077")) == 1
+    target = custs[76]  # Sample Customer 077 (udhaar=0.00)
+
+    v = svc.create_product_with_variant(
+        name="Silk Dupatta",
+        category="Accessories",
+        brand="FabIndia",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="DUP-100",
+        barcode="8999777",
+        size="Free",
+        colour="Ivory",
+        purchase_price=Decimal("600.00"),
+        selling_price=Decimal("1000.00"),
+        stock_qty=Decimal("10.00"),
+    )
+
+    # Create bill on Cash + Udhaar, edit to v2, settle Udhaar, then return
+    inv = svc.create_pos_invoice(
+        customer_id=target.id,
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("2.00"))],
+        paid_cash=Decimal("500.00"),
+    )
+    assert inv.version == 1
+    assert target.udhaar_balance == Decimal("1500.00")
+
+    inv_v2 = svc.update_pos_invoice(
+        inv.id,
+        customer_id=target.id,
+        lines=[PosLineInput(variant_id=v.id, quantity=Decimal("3.00"))],
+        paid_cash=Decimal("500.00"),
+    )
+    assert inv_v2.version == 2
+    assert target.udhaar_balance == Decimal("2500.00")
+
+    svc.record_udhaar_payment(target.id, Decimal("1000.00"), payment_mode="UPI")
+    assert target.udhaar_balance == Decimal("1500.00")
+
+    ret = svc.create_sales_return(
+        invoice_id=inv.id,
+        returned_variant_id=v.id,
+        quantity=Decimal("2.00"),
+        return_type="RETURN_CREDIT",
+        deduct_from_udhaar=True,
+    )
+    assert ret.refund_credit_amount == Decimal("2000.00")
+    assert target.udhaar_balance == Decimal("0.00")
+    assert "Udhaar Deducted: Rs. 1500.00 | Cash Refund: Rs. 500.00" in (ret.notes or "")
+
+    due = svc.list_udhaar_reminders(only_due=True)
+    assert len(due) >= 20
+
+
+
+
 
 
 

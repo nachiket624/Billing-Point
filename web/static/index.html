@@ -43,7 +43,19 @@
     .grid-half { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
     .grid-2 > *, .grid-half > *, .grid-4 > *, .kpis > * { min-width: 0; max-width: 100%; }
     .pos-pay-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; max-width: 100%; overflow-x: auto; min-width: 0; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 14px; max-width: 100%; overflow-x: auto; min-width: 0; box-shadow: 0 1px 3px rgba(15,23,42,.05); }
+    .fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .fld label { font-size: 0.76rem; font-weight: 700; color: #475569; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; }
+    .badge-ok { background: #DCFCE7; color: #166534; }
+    .badge-low { background: #FEF3C7; color: #92400E; }
+    .badge-out { background: #FEE2E2; color: #B91C1C; }
+    .toast-wrap { position: fixed; bottom: 20px; right: 20px; z-index: 450; display: flex; flex-direction: column; gap: 8px; max-width: min(380px, 92vw); pointer-events: none; }
+    .toast { padding: 12px 16px; border-radius: 10px; font-size: 0.88rem; font-weight: 600; color: #fff; box-shadow: 0 10px 25px rgba(15,23,42,.22); pointer-events: auto; white-space: pre-line; animation: toastIn .18s ease-out; }
+    .toast.success { background: #059669; }
+    .toast.error { background: #DC2626; }
+    .toast.info { background: #2563EB; }
+    @keyframes toastIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     .kpi { border-left: 4px solid var(--primary); }
     .kpi.cash { border-left-color: var(--success); }
     .kpi.udhaar { border-left-color: #8B5CF6; }
@@ -58,8 +70,11 @@
     input:focus, select:focus { outline: 2px solid var(--primary); background: #fff; }
     .btn {
       padding: 8px 14px; border: 1px solid #CBD5E1; border-radius: 8px; cursor: pointer;
-      font-weight: 600; background: #F1F5F9; color: var(--text); min-height: 38px;
+      font-weight: 600; background: #F1F5F9; color: var(--text); min-height: 38px; transition: filter .12s, transform .08s;
     }
+    .btn:hover:not(:disabled) { filter: brightness(0.96); }
+    .btn:active:not(:disabled) { transform: scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; border: none; }
     .btn-success { background: var(--success); color: #fff; border: none; width: 100%; padding: 12px; font-size: 1rem; }
     .btn-wa { background: #22C55E; color: #fff; border: none; }
@@ -71,9 +86,10 @@
     th:hover { background: #EFF6FF; color: #2563EB; }
     .total-box { background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 10px; padding: 12px; font-size: 1.2rem; font-weight: 700; margin: 10px 0; }
     .suggestions { position: relative; flex: 1; min-width: 220px; }
+    .card:has(.suggestions) { overflow: visible; position: relative; z-index: 40; }
     .sug-list {
       position: absolute; top: 42px; left: 0; right: 0; background: #fff; border: 1px solid #CBD5E1;
-      border-radius: 8px; max-height: 220px; overflow-y: auto; z-index: 50; box-shadow: 0 8px 20px rgba(0,0,0,.08);
+      border-radius: 8px; max-height: 240px; overflow-y: auto; z-index: 150; box-shadow: 0 8px 20px rgba(0,0,0,.14);
     }
     .sug-item { padding: 9px 12px; cursor: pointer; border-bottom: 1px solid #F1F5F9; font-size: 0.88rem; }
     .sug-item:hover { background: #EFF6FF; }
@@ -236,10 +252,10 @@
       <h2 style="margin-top:0;" data-i18n="page_pos">Fast Billing (POS)</h2>
       <div class="grid-2">
         <div>
-          <div class="card">
+          <div class="card" style="overflow:visible; position:relative; z-index:40;">
             <div class="row">
               <div class="suggestions">
-                <input id="posSearch" style="width:100%;" placeholder="Scan barcode or type item name / SKU..." oninput="filterSuggestions()" />
+                <input id="posSearch" style="width:100%;" placeholder="Scan barcode or type item name / SKU..." oninput="filterSuggestions()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); selectTopPosSuggestion(); }" />
                 <div id="sugList" class="sug-list" style="display:none;"></div>
               </div>
               <input id="posQty" type="number" min="1" step="1" value="1" style="width:80px;" title="Qty" />
@@ -311,28 +327,62 @@
     <section id="page-inventory" class="page">
       <h2 style="margin-top:0;" data-i18n="page_inventory">Products & Stock</h2>
       <div class="card">
-        <div class="row">
-          <input id="invName" placeholder="Product Name *" />
-          <input id="invCategory" list="invCatList" value="Saree" placeholder="Category (Pick or type new)" />
-          <datalist id="invCatList">
-            <option value="Saree"></option><option value="Suit"></option><option value="Shirt"></option>
-            <option value="Jeans"></option><option value="Kids Wear"></option><option value="Fabric"></option>
-            <option value="Jewellery"></option><option value="Makeup"></option><option value="Cosmetics"></option>
-            <option value="Bangles"></option><option value="Accessories"></option><option value="Footwear"></option>
-          </datalist>
-          <input id="invBrand" list="invBrandList" placeholder="Brand (Pick or type new)" style="width:140px;" />
-          <datalist id="invBrandList"></datalist>
-          <input id="invUnit" value="PCS" placeholder="Unit (PCS, BOX, GM...)" style="width:120px;" />
-          <input id="invBarcode" placeholder="Barcode (Auto if blank)" />
-          <input id="invSize" value="Free" placeholder="Size" style="width:90px;" />
-          <input id="invColour" value="Default" placeholder="Colour" style="width:100px;" />
-          <input id="invPrice" type="number" placeholder="MRP Rs." style="width:110px;" />
-          <input id="invStock" type="number" placeholder="Stock" style="width:90px;" />
-          <button class="btn btn-primary" onclick="addVariant()">Add Product</button>
+        <div class="grid-4" style="margin-bottom:10px;">
+          <div class="fld"><label>Product Name *</label><input id="invName" placeholder="e.g. Banarasi Saree" /></div>
+          <div class="fld"><label>Category</label><input id="invCategory" list="invCatList" value="Saree" placeholder="Pick or type category" /></div>
+          <div class="fld"><label>Brand</label><input id="invBrand" list="invBrandList" placeholder="Pick or type brand" /></div>
+          <div class="fld"><label>Unit &amp; GST</label>
+            <div class="row" style="gap:6px; flex-wrap:nowrap;">
+              <input id="invUnit" value="PCS" placeholder="PCS/MTR" style="flex:1;" />
+              <select id="invGstRate" style="flex:1;" title="GST Rate">
+                <option value="5">GST: 5%</option>
+                <option value="12">GST: 12%</option>
+                <option value="18">GST: 18%</option>
+                <option value="0">GST: 0%</option>
+              </select>
+            </div>
+          </div>
+          <div class="fld" style="grid-column: span 2;"><label>Barcode (Scan predefined or Auto-generate)</label>
+            <div class="row" style="gap:6px; flex-wrap:nowrap;">
+              <input id="invBarcode" style="flex:1;" placeholder="Barcode (Scan or Auto)" oninput="checkInvBarcodeDuplicate(false)" />
+              <button type="button" class="btn btn-sm" onclick="openScanner('inventory')" title="Scan predefined barcode">📷 Scan</button>
+              <button type="button" class="btn btn-sm" onclick="autoInvBarcode()" title="Auto-generate barcode">Auto</button>
+            </div>
+          </div>
+          <div class="fld"><label>Size / Colour</label>
+            <div class="row" style="gap:6px; flex-wrap:nowrap;">
+              <input id="invSize" value="Free" placeholder="Size" style="flex:1;" />
+              <input id="invColour" value="Default" placeholder="Colour" style="flex:1;" />
+            </div>
+          </div>
+          <div class="fld"><label>Cost, MRP &amp; Stock</label>
+            <div class="row" style="gap:6px; flex-wrap:nowrap;">
+              <input id="invCostPrice" type="number" min="0" placeholder="Cost" style="flex:1;" title="Cost Price Rs." />
+              <input id="invPrice" type="number" min="0" placeholder="MRP *" style="flex:1;" title="Selling MRP Rs." />
+              <input id="invStock" type="number" min="0" placeholder="Stock" style="flex:1;" title="Opening Stock" />
+            </div>
+          </div>
+        </div>
+        <datalist id="invCatList">
+          <option value="Saree"></option><option value="Suit"></option><option value="Shirt"></option>
+          <option value="Jeans"></option><option value="Kids Wear"></option><option value="Fabric"></option>
+          <option value="Jewellery"></option><option value="Makeup"></option><option value="Cosmetics"></option>
+          <option value="Bangles"></option><option value="Accessories"></option><option value="Footwear"></option>
+        </datalist>
+        <datalist id="invBrandList"></datalist>
+        <div class="row" style="justify-content:space-between; align-items:center;">
+          <div id="invBarcodeWarn" style="display:none; flex:1; padding:8px 12px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:0.86rem; font-weight:700;"></div>
+          <button class="btn btn-primary" onclick="addVariant()" style="margin-left:auto;">+ Add Product</button>
         </div>
       </div>
       <div class="card" style="overflow-x:auto;">
-        <div class="row" style="justify-content:space-between; margin-bottom:8px;"><strong>Products &amp; Stock</strong><button class="btn btn-sm" onclick="openExportModal('tblVariants', 'Products and Stock', [7])">Export (CSV/Excel)</button></div>
+        <div class="row" style="justify-content:space-between; margin-bottom:10px; gap:10px;">
+          <strong>Products &amp; Stock</strong>
+          <div class="row" style="gap:8px;">
+            <input id="invSearch" placeholder="🔍 Search product, barcode, category, colour..." oninput="renderVariantsTable()" style="min-width:240px;" />
+            <button class="btn btn-sm" onclick="openExportModal('tblVariants', 'Products and Stock', [7])">Export (CSV/Excel)</button>
+          </div>
+        </div>
         <table>
           <thead><tr><th>Barcode</th><th>Product</th><th>Category</th><th>Size/Col</th><th>Cost Price</th><th>Selling Price</th><th>Stock</th><th>Update</th></tr></thead>
           <tbody id="tblVariants"></tbody>
@@ -420,7 +470,7 @@
     <!-- CUSTOMERS -->
     <section id="page-customers" class="page">
       <h2 style="margin-top:0;" data-i18n="page_customers">Customers & Udhaar</h2>
-      <div class="card">
+      <div class="card" style="overflow:visible; position:relative; z-index:40;">
         <div class="row" style="justify-content:space-between; margin-bottom:10px;">
           <div class="row">
             <button id="segCustAdd" class="btn btn-primary" data-i18n="btn_seg_add_cust" onclick="setCustSegment('add')">Add New Customer</button>
@@ -920,9 +970,20 @@ async function refreshAll() {
   renderChart();
 
   // Dropdowns & Inventory
-  document.getElementById('posCustomer').innerHTML = customers.map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
+  const prevPosCustId = document.getElementById('posCustomer')?.value;
+  const prevRetInvId = document.getElementById('retInvoice')?.value;
+  const prevRetVarId = document.getElementById('retVariant')?.value;
+  filterPosCustomers();
+  if (prevPosCustId) {
+    const pcEl = document.getElementById('posCustomer');
+    if (pcEl && Array.from(pcEl.options).some(o => o.value === prevPosCustId)) pcEl.value = prevPosCustId;
+  }
   document.getElementById('posEditInv').innerHTML = invoices.map(i => `<option value="${i.id}">${i.invoice_number} - ${i.customer_name}</option>`).join('');
   document.getElementById('retInvoice').innerHTML = document.getElementById('posEditInv').innerHTML;
+  if (prevRetInvId) {
+    const riEl = document.getElementById('retInvoice');
+    if (riEl && Array.from(riEl.options).some(o => o.value === prevRetInvId)) riEl.value = prevRetInvId;
+  }
   allSuppliers = suppliers;
   document.getElementById('purchSupplier').innerHTML = suppliers.map(s => `<option value="${s.id}">${s.name} (Owed: Rs.${s.balance_owed.toFixed(2)})</option>`).join('');
   document.getElementById('supPaySupplier').innerHTML = document.getElementById('purchSupplier').innerHTML;
@@ -936,16 +997,13 @@ async function refreshAll() {
   document.getElementById('purchVariant').innerHTML = vOpts;
   document.getElementById('retExchVariant').innerHTML = vOpts;
   onRetInvoiceChange();
+  if (prevRetVarId) {
+    const rvEl = document.getElementById('retVariant');
+    if (rvEl && Array.from(rvEl.options).some(o => o.value === prevRetVarId)) rvEl.value = prevRetVarId;
+  }
   onRetTypeChange();
 
-  document.getElementById('tblVariants').innerHTML = variants.map(v => `
-    <tr>
-      <td>${v.barcode}</td><td>${v.name}</td><td>${v.category}</td><td>${v.size}/${v.colour}</td>
-      <td>Rs. ${v.purchase_price.toFixed(2)}</td>
-      <td>Rs. ${v.selling_price.toFixed(2)}</td>
-      <td><input id="stk_${v.id}" type="number" value="${Math.round(v.stock_qty)}" style="width:75px;"/></td>
-      <td><button class="btn" onclick="updateStock(${v.id})">Save</button></td>
-    </tr>`).join('');
+  renderVariantsTable();
   document.getElementById('tblPurchases').innerHTML = purchases.map(p => `<tr><td>${p.purchase_number}</td><td>${p.supplier_name}</td><td>Rs. ${p.input_gst_total.toFixed(2)}</td><td>Rs. ${p.grand_total.toFixed(2)}</td><td>Rs. ${p.balance_due.toFixed(2)}</td></tr>`).join('');
   document.getElementById('tblReturns').innerHTML = returns.map(r => `<tr><td>${r.return_number}</td><td>${r.invoice_number}</td><td>${r.customer_name}</td><td>${r.return_type}</td><td>Rs. ${r.refund_credit_amount.toFixed(2)}</td><td><button class="btn btn-sm" onclick="window.open('/api/returns/${r.id}/print','_blank')">Print Bill</button></td></tr>`).join('');
   renderCustomerTables();
@@ -992,15 +1050,72 @@ function exportChartCsv() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `${key}.csv`; a.click();
 }
 
+function showToast(msg, type = 'success') {
+  const wrap = document.getElementById('toastWrap');
+  if (!wrap) return alert(msg);
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  wrap.appendChild(el);
+  setTimeout(() => { el.remove(); }, 3400);
+}
+
+function renderVariantsTable() {
+  const q = (document.getElementById('invSearch')?.value || '').trim().toLowerCase();
+  const list = q
+    ? allVariants.filter(v => `${v.barcode} ${v.name} ${v.category} ${v.brand || ''} ${v.size} ${v.colour}`.toLowerCase().includes(q))
+    : allVariants;
+  document.getElementById('tblVariants').innerHTML = list.length ? list.map(v => {
+    const qty = Number(v.stock_qty || 0);
+    const minLvl = Number(v.min_stock_level || 5);
+    const badge = qty <= 0
+      ? '<span class="badge badge-out">Out</span>'
+      : (qty <= minLvl ? '<span class="badge badge-low">Low</span>' : '<span class="badge badge-ok">OK</span>');
+    return `
+    <tr>
+      <td>${v.barcode}</td><td>${v.name}</td><td>${v.category}</td><td>${v.size}/${v.colour}</td>
+      <td>Rs. ${v.purchase_price.toFixed(2)}</td>
+      <td>Rs. ${v.selling_price.toFixed(2)}</td>
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap;"><input id="stk_${v.id}" type="number" value="${Math.round(qty)}" style="width:72px;"/>${badge}</div></td>
+      <td><button class="btn btn-sm" onclick="updateStock(${v.id})">Save</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="8" style="color:#64748B;">No matching products found.</td></tr>';
+}
+
+function selectTopPosSuggestion() {
+  const q = document.getElementById('posSearch').value.trim().toLowerCase();
+  if (!q) return;
+  const exact = allVariants.find(v => (v.barcode || '').toLowerCase() === q || (v.sku || '').toLowerCase() === q);
+  if (exact) { addToCart(exact.id); return; }
+  const matches = allVariants.filter(v => `${v.barcode} ${v.name} ${v.sku} ${v.size} ${v.colour}`.toLowerCase().includes(q));
+  if (matches.length >= 1) addToCart(matches[0].id);
+}
+
 function filterSuggestions() {
   const q = document.getElementById('posSearch').value.trim().toLowerCase();
   const box = document.getElementById('sugList');
   if (!q) { box.style.display = 'none'; return; }
   const matches = allVariants.filter(v => `${v.barcode} ${v.name} ${v.sku} ${v.size} ${v.colour}`.toLowerCase().includes(q)).slice(0, 12);
-  if (!matches.length) { box.style.display = 'none'; return; }
-  box.innerHTML = matches.map(v => `<div class="sug-item" onclick="addToCart(${v.id})"><b>${v.barcode}</b> | ${v.name} (${v.size}/${v.colour}) - Rs.${v.selling_price.toFixed(2)} [Stock: ${v.stock_qty}]</div>`).join('');
+  if (!matches.length) {
+    box.innerHTML = '<div class="sug-item" style="color:#64748B; cursor:default;">No matching products found</div>';
+    box.style.display = 'block';
+    return;
+  }
+  box.innerHTML = matches.map(v => {
+    const qty = Number(v.stock_qty || 0);
+    const stkBadge = qty <= 0
+      ? '<span class="badge badge-out">Out of Stock</span>'
+      : (qty <= 5 ? `<span class="badge badge-low">Stock: ${qty}</span>` : `<span class="badge badge-ok">Stock: ${qty}</span>`);
+    return `<div class="sug-item" onclick="addToCart(${v.id})"><b>${v.barcode}</b> | ${v.name} (${v.size}/${v.colour}) - <b>Rs.${v.selling_price.toFixed(2)}</b> ${stkBadge}</div>`;
+  }).join('');
   box.style.display = 'block';
 }
+
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('.suggestions')) {
+    document.querySelectorAll('.sug-list').forEach(el => { el.style.display = 'none'; });
+  }
+});
 
 function addToCart(variantId) {
   const v = allVariants.find(x => x.id === variantId);
@@ -1203,10 +1318,15 @@ async function printToDesktopPrinter() {
 let scannerBusy = false;
 let refocusTimer = null;
 
-async function openScanner() {
+let scannerMode = 'pos';
+
+async function openScanner(mode = 'pos') {
+  scannerMode = mode === 'inventory' ? 'inventory' : 'pos';
   document.getElementById('scannerModal').style.display = 'flex';
   const statusEl = document.getElementById('scanStatus');
-  statusEl.textContent = 'Starting HD camera... align barcode horizontally in the box.';
+  statusEl.textContent = scannerMode === 'inventory'
+    ? 'Starting HD camera... scan the product barcode to fill Inventory.'
+    : 'Starting HD camera... align barcode horizontally in the box.';
   scannerBusy = false;
   if (refocusTimer) { clearInterval(refocusTimer); refocusTimer = null; }
 
@@ -1229,7 +1349,16 @@ async function openScanner() {
   const onDecode = async (decodedText) => {
     if (scannerBusy) return;
     scannerBusy = true;
-    const cleaned = decodedText.replace(/^\*+|\*+$/g, '').trim().toLowerCase();
+    const rawCleaned = decodedText.replace(/^\*+|\*+$/g, '').trim();
+    const cleaned = rawCleaned.toLowerCase();
+
+    if (scannerMode === 'inventory') {
+      document.getElementById('invBarcode').value = rawCleaned;
+      await closeScanner();
+      checkInvBarcodeDuplicate(true);
+      return;
+    }
+
     statusEl.textContent = `Scanned: "${cleaned}" — looking up item...`;
 
     if (!allVariants.length) {
@@ -1309,7 +1438,7 @@ async function switchScannerCamera() {
     localStorage.setItem('bp_scanner_cam', camSel.value);
   }
   await closeScanner();
-  await openScanner();
+  await openScanner(scannerMode);
 }
 
 let scannerTorchOn = false;
@@ -1431,27 +1560,69 @@ async function closeScanner() {
   scannerBusy = false;
 }
 
+function checkInvBarcodeDuplicate(showPopup = false) {
+  const code = (document.getElementById('invBarcode')?.value || '').trim();
+  const warnEl = document.getElementById('invBarcodeWarn');
+  if (!code) {
+    if (warnEl) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
+    return null;
+  }
+  const match = allVariants.find(v => (v.barcode || '').toLowerCase() === code.toLowerCase());
+  if (match) {
+    const msg = `Warning: Product barcode "${code}" is already in product inventory for "${match.name}" (${match.size}/${match.colour}).`;
+    if (warnEl) {
+      warnEl.textContent = msg;
+      warnEl.style.display = 'block';
+    }
+    if (showPopup) alert(msg);
+    return match;
+  }
+  if (warnEl) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
+  return null;
+}
+
+function autoInvBarcode() {
+  const maxId = allVariants.reduce((m, v) => Math.max(m, Number(v.id || 0)), 0);
+  const code = '8901' + String(maxId + 1).padStart(6, '0');
+  const el = document.getElementById('invBarcode');
+  if (el) el.value = code;
+  checkInvBarcodeDuplicate(false);
+}
+
 async function addVariant() {
+  if (checkInvBarcodeDuplicate(true)) return;
+  const name = document.getElementById('invName').value.trim();
+  if (!name) { showToast('Please enter a Product Name.', 'error'); return; }
   try {
     await api('/api/variants', { method: 'POST', body: JSON.stringify({
-      name: document.getElementById('invName').value,
+      name,
       category: document.getElementById('invCategory').value,
       brand: document.getElementById('invBrand').value,
       unit_type: document.getElementById('invUnit').value.trim() || 'PCS',
+      gst_rate: parseFloat(document.getElementById('invGstRate')?.value || '5'),
       barcode: document.getElementById('invBarcode').value,
       size: document.getElementById('invSize').value,
       colour: document.getElementById('invColour').value,
+      purchase_price: parseFloat(document.getElementById('invCostPrice')?.value || '0'),
       selling_price: parseFloat(document.getElementById('invPrice').value || '0'),
       stock_qty: parseInt(document.getElementById('invStock').value || '0', 10),
     })});
+    document.getElementById('invName').value = '';
+    document.getElementById('invBarcode').value = '';
+    if (document.getElementById('invCostPrice')) document.getElementById('invCostPrice').value = '';
+    document.getElementById('invPrice').value = '';
+    document.getElementById('invStock').value = '';
+    checkInvBarcodeDuplicate(false);
     await refreshAll();
-  } catch (e) { alert(e.message); }
+    showToast(`Added "${name}" to inventory.`);
+  } catch (e) { showToast(e.message, 'error'); }
 }
 
 async function updateStock(id) {
   const qty = parseInt(document.getElementById('stk_' + id).value || '0', 10);
   await api(`/api/variants/${id}/stock`, { method: 'PUT', body: JSON.stringify({ stock_qty: qty }) });
   await refreshAll();
+  showToast('Stock updated.');
 }
 
 function setPurchSegment(mode) {
@@ -1586,7 +1757,7 @@ async function processReturn() {
   }
   const btn = document.getElementById('btnSaveReturn');
   isProcessingReturn = true;
-  if (btn) btn.disabled = true;
+  if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
   try {
     const deductUdhaar = document.getElementById('retDeductUdhaar')?.checked ?? true;
     const payload = retMultiMode && retCart.length
@@ -1602,12 +1773,12 @@ async function processReturn() {
     const saved = await api('/api/returns', { method: 'POST', body: JSON.stringify(payload) });
     retCart = []; renderRetCart();
     await refreshAll();
-    alert(`Return ${saved.return_number} saved successfully.${saved.notes ? '\n' + saved.notes : ''}`);
+    showToast(`Return ${saved.return_number} saved successfully.${saved.notes ? '\n' + saved.notes : ''}`);
   } catch (err) {
-    alert(err?.message || String(err));
+    showToast(err?.message || String(err), 'error');
   } finally {
     isProcessingReturn = false;
-    if (btn) btn.disabled = false;
+    if (btn) { btn.disabled = false; btn.textContent = 'Save Return / Exchange'; }
   }
 }
 
@@ -1672,8 +1843,9 @@ async function settleSelectedUdhaar() {
     document.getElementById('custSettleAmt').value = '';
     document.getElementById('custSettleNotes').value = '';
     await refreshAll();
+    showToast('Udhaar payment recorded.');
   } catch (e) {
-    alert(e.message);
+    showToast(e?.message || String(e), 'error');
   }
 }
 
@@ -1715,6 +1887,12 @@ function cancelCustEdit() {
 }
 
 async function saveCustomer() {
+  const cname = document.getElementById('custName').value.trim();
+  const cphone = document.getElementById('custPhone').value.trim();
+  if (!cname || !cphone) {
+    showToast('Customer Name and Mobile Number are required.', 'error');
+    return;
+  }
   const udhVal = parseFloat(document.getElementById('custOpeningUdhaar').value || '0');
   const remDaysRaw = document.getElementById('custReminderDays').value.trim();
   const remDays = remDaysRaw === '' ? null : Math.max(0, parseInt(remDaysRaw, 10));
@@ -1722,8 +1900,8 @@ async function saveCustomer() {
   const remNote = document.getElementById('custReminderNote').value.trim() || null;
   const remEnabled = document.getElementById('custReminderEnabled').checked;
   const payload = {
-    name: document.getElementById('custName').value,
-    phone: document.getElementById('custPhone').value,
+    name: cname,
+    phone: cphone,
     gstin: document.getElementById('custGstin').value,
     opening_udhaar: isNaN(udhVal) ? 0 : Math.max(0, udhVal),
     udhaar_balance: editingCustomerId ? (isNaN(udhVal) ? 0 : Math.max(0, udhVal)) : null,
@@ -1732,23 +1910,29 @@ async function saveCustomer() {
     next_reminder_date: nextDate,
     reminder_note: remNote,
   };
-  if (editingCustomerId) {
-    await api(`/api/customers/${editingCustomerId}`, { method: 'PUT', body: JSON.stringify(payload) });
-    await api(`/api/customers/${editingCustomerId}/reminder`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        udhaar_reminder_enabled: remEnabled,
-        udhaar_reminder_days: remDays,
-        next_reminder_date: nextDate,
-        reminder_note: remNote,
-        clear_next_date: !nextDate,
-      }),
-    });
-  } else {
-    await api('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
+  const wasEditing = Boolean(editingCustomerId);
+  try {
+    if (editingCustomerId) {
+      await api(`/api/customers/${editingCustomerId}`, { method: 'PUT', body: JSON.stringify(payload) });
+      await api(`/api/customers/${editingCustomerId}/reminder`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          udhaar_reminder_enabled: remEnabled,
+          udhaar_reminder_days: remDays,
+          next_reminder_date: nextDate,
+          reminder_note: remNote,
+          clear_next_date: !nextDate,
+        }),
+      });
+    } else {
+      await api('/api/customers', { method: 'POST', body: JSON.stringify(payload) });
+    }
+    cancelCustEdit();
+    await refreshAll();
+    showToast(wasEditing ? `Updated customer "${cname}".` : `Added customer "${cname}".`);
+  } catch (err) {
+    showToast(err?.message || String(err), 'error');
   }
-  cancelCustEdit();
-  await refreshAll();
 }
 
 function settleUdhaar(id) {
@@ -2110,5 +2294,6 @@ setInterval(async () => {
   } catch (_) {}
 }, 4000);
 </script>
+<div id="toastWrap" class="toast-wrap"></div>
 </body>
 </html>

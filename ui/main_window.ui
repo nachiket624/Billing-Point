@@ -667,6 +667,7 @@
            <item row="1" column="2">
             <layout class="QHBoxLayout" name="horizontalLayout_barcodeGen">
              <item><widget class="QLineEdit" name="txtInvBarcode"><property name="placeholderText"><string>Barcode (Auto if blank)</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnScanInvBarcode"><property name="text"><string>Scan</string></property><property name="toolTip"><string>Focus barcode box to scan a predefined product barcode</string></property></widget></item>
              <item><widget class="QPushButton" name="btnGenBarcode"><property name="text"><string>Auto</string></property><property name="toolTip"><string>Generate next barcode number</string></property></widget></item>
             </layout>
            </item>

@@ -569,10 +569,19 @@ class BillingService:
             clean_barcode = f"890{((latest_var_id or 0) + 1):07d}"
 
         existing_bc = self.session.scalar(
-            select(ProductVariant).where(ProductVariant.barcode == clean_barcode)
+            select(ProductVariant)
+            .where(ProductVariant.barcode == clean_barcode)
+            .options(selectinload(ProductVariant.product))
         )
         if existing_bc:
-            raise ValueError(f"Barcode '{clean_barcode}' already exists")
+            prod_name = (
+                existing_bc.product.name
+                if existing_bc.product
+                else f"Variant #{existing_bc.id}"
+            )
+            raise ValueError(
+                f"Warning: Product barcode '{clean_barcode}' already exists in inventory for '{prod_name}' ({existing_bc.size}/{existing_bc.colour})."
+            )
 
         product = self.session.scalar(select(Product).where(Product.sku == clean_sku))
         if not product:

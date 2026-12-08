@@ -69,6 +69,36 @@ def seed_demo_data(*, reset: bool = False) -> None:
             ("Vikram Singh", "9765432109", None, Decimal("0.00"), True, None, None, None),
             ("Meera Boutique", "9811223344", "07AAACM4433B1Z9", Decimal("2100.00"), False, None, None, "Paused per request"),
         ]
+        first_names = [
+            "Aarav", "Aditi", "Akash", "Amruta", "Anjali", "Arjun", "Bhavna", "Chetan",
+            "Deepika", "Devendra", "Diya", "Gaurav", "Harsha", "Ishaan", "Jaya", "Karan",
+            "Kavita", "Kiran", "Komal", "Laxmi", "Madhuri", "Manish", "Maya", "Meenakshi",
+            "Neha", "Nikhil", "Nisha", "Omkar", "Pallavi", "Pankaj", "Pooja", "Prachi",
+            "Pranav", "Prashant", "Radhika", "Rahul", "Rajesh", "Ramesh", "Rashmi", "Rekha",
+            "Ritu", "Rohit", "Rupali", "Sagar", "Sakshi", "Sameer", "Sandhya", "Sanjay",
+            "Sapna", "Sarika", "Shraddha", "Shreya", "Siddharth", "Sneha", "Sonal", "Sunita",
+            "Suresh", "Swati", "Tanvi", "Tushar", "Umesh", "Vaishali", "Varun", "Vidya", "Yogesh",
+        ]
+        last_names = [
+            "Deshmukh", "Kulkarni", "Joshi", "Patil", "Pawar", "Shinde", "Chavan", "Jadhav",
+            "More", "Gokhale", "Bhosale", "Kadam", "Sawant", "Gaikwad", "Mane", "Raut",
+            "Bansal", "Gupta", "Agarwal", "Verma", "Mehta", "Nair", "Iyer", "Reddy", "Malhotra",
+        ]
+        while len(demo_customers) < 100:
+            idx = len(demo_customers) + 1
+            fn = first_names[(idx * 7) % len(first_names)]
+            ln = last_names[(idx * 11) % len(last_names)]
+            phone = f"98{10000000 + idx:08d}"
+            has_udhaar = (idx % 3 != 0)
+            op_udh = Decimal(str(((idx * 175) % 4500) + 150)) if has_udhaar else Decimal("0.00")
+            rem_on = (idx % 5 != 0)
+            rem_days = 7 if idx % 2 == 0 else 5
+            next_dt = today + timedelta(days=(idx % 9) - 2) if (has_udhaar and rem_on) else None
+            rem_note = f"Sample reminder #{idx}" if next_dt else None
+            gstin = f"27AAACS{1000 + idx:04d}F1Z5" if idx % 10 == 0 else None
+            demo_customers.append(
+                (f"{fn} {ln}", phone, gstin, op_udh, rem_on, rem_days if rem_on else None, next_dt, rem_note)
+            )
         for cname, phone, gstin, op_udh, rem_on, rem_days, next_dt, rem_note in demo_customers:
             if phone not in existing_phones:
                 existing_phones[phone] = svc.create_customer(

@@ -923,6 +923,8 @@ class BillingMainWindow:
         w.btnAddVariant.clicked.connect(self.on_add_variant)
         w.btnUpdateStock.clicked.connect(self.on_update_variant_stock)
         w.tblVariants.itemSelectionChanged.connect(self.on_select_variant_row)
+        w.btnScanInvBarcode.clicked.connect(self.on_scan_inv_barcode)
+        w.txtInvBarcode.returnPressed.connect(self.on_inv_barcode_scanned)
         w.btnGenBarcode.clicked.connect(self.on_generate_barcode)
         w.btnPrintLabel.clicked.connect(self.on_print_barcode_label)
         w.btnExportBarcodes.clicked.connect(self.on_export_barcodes_excel)
@@ -2499,6 +2501,39 @@ class BillingMainWindow:
         if not self.window.txtInvBarcode.text().strip():
             self.on_generate_barcode()
 
+    def on_scan_inv_barcode(self) -> None:
+        self.window.txtInvBarcode.clear()
+        self.window.txtInvBarcode.setPlaceholderText("Scan barcode with scanner now...")
+        self.window.txtInvBarcode.setFocus()
+
+    def _find_duplicate_barcode(self, barcode_text: str) -> str | None:
+        code = barcode_text.strip()
+        if not code:
+            return None
+        with session_scope() as session:
+            existing = next(
+                (
+                    v
+                    for v in BillingService(session).search_variants(code)
+                    if v.barcode.lower() == code.lower()
+                ),
+                None,
+            )
+            if existing:
+                prod_name = existing.product.name if existing.product else f"Variant #{existing.id}"
+                return (
+                    f"Product barcode '{code}' already exists in product inventory "
+                    f"for '{prod_name}' ({existing.size}/{existing.colour})."
+                )
+        return None
+
+    def on_inv_barcode_scanned(self) -> None:
+        dup_msg = self._find_duplicate_barcode(self.window.txtInvBarcode.text())
+        if dup_msg:
+            QMessageBox.warning(self.window, "Duplicate Product Barcode", dup_msg)
+        else:
+            self.window.txtInvSize.setFocus()
+
     def on_generate_barcode(self) -> None:
         with session_scope() as session:
             variants = BillingService(session).search_variants("")
@@ -3215,6 +3250,8 @@ class BillingMainWindow:
                 self.set_customer_segment("add")
 
     def refresh_customers(self) -> None:
+        prev_pos_cust_id = self.window.cmbPosCustomer.currentData()
+        pos_q = self.window.txtPosCustSearch.text().strip().lower()
         self.window.cmbPosCustomer.clear()
         tbl = self.window.tblCustomers
         tbl.setSortingEnabled(False)
@@ -3225,7 +3262,8 @@ class BillingMainWindow:
         with session_scope() as session:
             row_idx = 0
             for c in BillingService(session).list_customers():
-                self.window.cmbPosCustomer.addItem(f"{c.name} ({c.phone})", c.id)
+                if not pos_q or pos_q in f"{c.name} {c.phone}".lower():
+                    self.window.cmbPosCustomer.addItem(f"{c.name} ({c.phone})", c.id)
                 sug = f"{c.name} ({c.phone}) - Udhaar: Rs.{c.udhaar_balance:.2f}"
                 self.cust_suggestion_map[sug] = c.id
                 suggestions.append(sug)
@@ -3267,6 +3305,10 @@ class BillingMainWindow:
         hdr.setSectionResizeMode(1, hdr.ResizeMode.Stretch)
         hdr.setSectionResizeMode(6, hdr.ResizeMode.Fixed)
         tbl.setSortingEnabled(True)
+        if prev_pos_cust_id is not None:
+            idx = self.window.cmbPosCustomer.findData(prev_pos_cust_id)
+            if idx >= 0:
+                self.window.cmbPosCustomer.setCurrentIndex(idx)
         self.cust_completer_model.setStringList(suggestions)
         self.refresh_udhaar_history()
 

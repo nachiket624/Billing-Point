@@ -509,6 +509,18 @@ def update_customer(customer_id: int, payload: CustomerPayload) -> dict[str, Any
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.delete("/api/customers/{customer_id}")
+def delete_customer(customer_id: int) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            deleted = BillingService(session, actor="web-pos").delete_customer(
+                customer_id
+            )
+            return {"deleted": deleted}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.put("/api/customers/{customer_id}/reminder")
 def update_customer_reminder(
     customer_id: int, payload: CustomerReminderPayload

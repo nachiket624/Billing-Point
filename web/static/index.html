@@ -507,6 +507,7 @@
             </div>
           </div>
           <div class="row" style="justify-content:flex-end;">
+            <button id="btnCustDeleteEdit" class="btn btn-danger" style="display:none;" onclick="deleteCustomer(editingCustomerId)">Delete Customer</button>
             <button id="btnCustCancelEdit" class="btn" style="display:none;" onclick="cancelCustEdit()">Cancel</button>
             <button id="btnCustSave" class="btn btn-primary" onclick="saveCustomer()">+ Add Customer</button>
           </div>
@@ -1789,7 +1790,7 @@ function renderCustomerTables() {
     const remTxt = (c.udhaar_reminder_enabled === false)
       ? '<span style="color:#64748B;">Off</span>'
       : (c.next_reminder_date ? `Next: ${c.next_reminder_date}` : (c.udhaar_reminder_days != null ? `On (${c.udhaar_reminder_days}d)` : 'On (Default)'));
-    return `<tr><td>${c.name}</td><td>${c.phone}</td><td>Rs. ${c.udhaar_balance.toFixed(2)}</td><td>Rs. ${c.store_credit_balance.toFixed(2)}</td><td>${remTxt}</td><td class="row"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm" onclick="settleUdhaar(${c.id})">Pay</button></td></tr>`;
+    return `<tr><td>${c.name}</td><td>${c.phone}</td><td>Rs. ${c.udhaar_balance.toFixed(2)}</td><td>Rs. ${c.store_credit_balance.toFixed(2)}</td><td>${remTxt}</td><td class="row"><button class="btn btn-sm" onclick="editCustomer(${c.id})">Edit</button><button class="btn btn-sm" onclick="settleUdhaar(${c.id})">Pay</button><button class="btn btn-sm btn-danger" onclick="deleteCustomer(${c.id})">Delete</button></td></tr>`;
   }).join('');
 
   const hq = (document.getElementById('udhaarHistSearch')?.value || '').trim().toLowerCase();
@@ -1868,6 +1869,8 @@ function editCustomer(id) {
   if (banner) banner.textContent = `Editing: ${c.name} (#${c.id})`;
   document.getElementById('btnCustSave').textContent = 'Save Changes';
   document.getElementById('btnCustCancelEdit').style.display = 'inline-block';
+  const delBtn = document.getElementById('btnCustDeleteEdit');
+  if (delBtn) delBtn.style.display = 'inline-block';
 }
 
 function cancelCustEdit() {
@@ -1884,6 +1887,30 @@ function cancelCustEdit() {
   if (banner) banner.textContent = 'Mode: Adding New Customer';
   document.getElementById('btnCustSave').textContent = '+ Add Customer';
   document.getElementById('btnCustCancelEdit').style.display = 'none';
+  const delBtn = document.getElementById('btnCustDeleteEdit');
+  if (delBtn) delBtn.style.display = 'none';
+}
+
+async function deleteCustomer(id) {
+  const c = allCustomers.find(x => x.id === id);
+  const label = c ? `${c.name} (${c.phone})` : `Customer #${id}`;
+  const udhNote = c && Number(c.udhaar_balance || 0) > 0
+    ? `\nPending Udhaar: Rs. ${Number(c.udhaar_balance).toFixed(2)}`
+    : '';
+  if (!confirm(`Delete ${label}?${udhNote}`)) return;
+  try {
+    await api(`/api/customers/${id}`, { method: 'DELETE' });
+    if (editingCustomerId === id) cancelCustEdit();
+    if (selectedSettleCustId === id) {
+      selectedSettleCustId = null;
+      document.getElementById('custSettleSearch').value = '';
+      document.getElementById('custSettleAmt').value = '';
+    }
+    await refreshAll();
+    showToast(`Deleted "${c ? c.name : label}".`);
+  } catch (err) {
+    showToast(err?.message || String(err), 'error');
+  }
 }
 
 async function saveCustomer() {

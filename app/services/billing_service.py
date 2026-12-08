@@ -247,6 +247,43 @@ class BillingService:
         )
         return customer
 
+    def delete_customer(self, customer_id: int) -> dict[str, Any]:
+        """Delete a customer only if they have no invoices or sales returns."""
+        customer = self.session.get(Customer, customer_id)
+        if not customer:
+            raise ValueError(f"Customer {customer_id} not found")
+        has_invoice = self.session.scalar(
+            select(Invoice.id).where(Invoice.customer_id == customer_id).limit(1)
+        )
+        has_return = self.session.scalar(
+            select(SalesReturn.id)
+            .where(SalesReturn.customer_id == customer_id)
+            .limit(1)
+        )
+        if has_invoice or has_return:
+            raise ValueError(
+                f"Cannot delete customer '{customer.name}' because they have existing invoice(s) or return(s)."
+            )
+        prev = customer.to_snapshot()
+        doc_ref = f"CUST-{customer.id:04d}"
+        log_ver = self._next_log_version("customer", customer.id)
+        summary = f"Deleted customer '{customer.name}' ({customer.phone})"
+        self.session.delete(customer)
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="customer",
+            entity_id=customer_id,
+            document_ref=doc_ref,
+            version=log_ver,
+            action="DELETE",
+            summary=summary,
+            previous_snapshot=prev,
+            new_snapshot=None,
+            actor=self.actor,
+        )
+        return prev
+
     @staticmethod
     def customer_csv_template() -> str:
         """Return a ready-to-fill CSV template for importing customers with opening Udhaar."""

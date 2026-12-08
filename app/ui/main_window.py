@@ -947,6 +947,7 @@ class BillingMainWindow:
 
         w.btnAddCustomer.clicked.connect(self.on_add_customer)
         w.btnUpdateCustomer.clicked.connect(self.on_update_customer)
+        w.btnDeleteCustomer.clicked.connect(lambda: self.on_delete_customer())
         w.btnCancelCustEdit.clicked.connect(self._clear_customer_form)
         w.chkCustUseNextDate.toggled.connect(w.dateCustNextReminder.setEnabled)
         w.btnSaveCustReminder.clicked.connect(self.on_save_customer_reminder)
@@ -3243,6 +3244,7 @@ class BillingMainWindow:
             w.lblCustEditingBanner.setText(f"Editing: {c.name} (#{c.id})")
             w.btnAddCustomer.setVisible(False)
             w.btnUpdateCustomer.setVisible(True)
+            w.btnDeleteCustomer.setVisible(True)
             w.btnCancelCustEdit.setVisible(True)
             w.txtCustSettleSearch.setText(f"{c.name} ({c.phone})")
             w.spnUdhaarPay.setValue(float(c.udhaar_balance))
@@ -3291,15 +3293,27 @@ class BillingMainWindow:
                 ]
                 for col_idx, val in enumerate(vals):
                     tbl.setItem(row_idx, col_idx, QTableWidgetItem(val))
+                act_box = QWidget()
+                act_lay = QHBoxLayout(act_box)
+                act_lay.setContentsMargins(4, 2, 4, 2)
+                act_lay.setSpacing(6)
                 btn_edit = QPushButton("Edit")
                 btn_edit.setObjectName("btnTableEdit")
-                btn_edit.setFixedSize(64, 26)
+                btn_edit.setFixedSize(56, 26)
                 btn_edit.clicked.connect(
                     lambda _=False, cid=c.id: self.load_customer_for_edit(cid)
                 )
-                tbl.setCellWidget(row_idx, 6, btn_edit)
+                btn_del = QPushButton("Delete")
+                btn_del.setObjectName("btnTableDelete")
+                btn_del.setFixedSize(60, 26)
+                btn_del.clicked.connect(
+                    lambda _=False, cid=c.id: self.on_delete_customer(cid)
+                )
+                act_lay.addWidget(btn_edit)
+                act_lay.addWidget(btn_del)
+                tbl.setCellWidget(row_idx, 6, act_box)
                 row_idx += 1
-        tbl.setColumnWidth(6, 84)
+        tbl.setColumnWidth(6, 134)
         hdr = tbl.horizontalHeader()
         hdr.setStretchLastSection(False)
         hdr.setSectionResizeMode(1, hdr.ResizeMode.Stretch)
@@ -3362,6 +3376,7 @@ class BillingMainWindow:
         w.lblCustEditingBanner.setText("Mode: Adding New Customer")
         w.btnAddCustomer.setVisible(True)
         w.btnUpdateCustomer.setVisible(False)
+        w.btnDeleteCustomer.setVisible(False)
         w.btnCancelCustEdit.setVisible(False)
         w.txtCustName.clear()
         w.txtCustPhone.clear()
@@ -3373,6 +3388,49 @@ class BillingMainWindow:
         w.dateCustNextReminder.setEnabled(False)
         w.dateCustNextReminder.setDate(QDate.currentDate())
         w.txtCustReminderNote.clear()
+
+    def on_delete_customer(self, customer_id: int | None = None) -> None:
+        cid = customer_id if customer_id is not None else self.editing_customer_id
+        if not cid:
+            QMessageBox.information(
+                self.window,
+                "Select Customer",
+                "Select a customer to delete.",
+            )
+            return
+        with session_scope() as session:
+            cust = next(
+                (c for c in BillingService(session).list_customers() if c.id == cid),
+                None,
+            )
+            label = f"{cust.name} ({cust.phone})" if cust else f"Customer #{cid}"
+            udhaar_note = (
+                f"\nPending Udhaar: Rs. {cust.udhaar_balance:.2f}"
+                if cust and cust.udhaar_balance > 0
+                else ""
+            )
+        reply = QMessageBox.question(
+            self.window,
+            "Confirm Delete Customer",
+            f"Delete {label}?{udhaar_note}",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            with session_scope() as session:
+                BillingService(session).delete_customer(int(cid))
+            if self.editing_customer_id == cid:
+                self._clear_customer_form()
+            if self.selected_udhaar_customer_id == cid:
+                self.selected_udhaar_customer_id = None
+            self.refresh_all()
+            QMessageBox.information(
+                self.window, "Customer Deleted", f"Deleted {label}."
+            )
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Cannot Delete Customer", str(exc))
 
     def on_add_customer(self) -> None:
         name = self.window.txtCustName.text().strip()

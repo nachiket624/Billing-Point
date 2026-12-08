@@ -979,6 +979,15 @@ def test_100_customers_end_to_end_workflow(db_session):
     due = svc.list_udhaar_reminders(only_due=True)
     assert len(due) >= 20
 
+    # Customer with invoices cannot be deleted; standalone customer can be deleted
+    with pytest.raises(ValueError, match="Cannot delete customer.*existing invoice"):
+        svc.delete_customer(target.id)
+    unused_cust = custs[0]  # Sample Customer 001 (no invoices/returns)
+    deleted = svc.delete_customer(unused_cust.id)
+    assert deleted["phone"] == unused_cust.phone
+    assert len(svc.list_customers()) == 99
+
+
 
 
 

@@ -1008,7 +1008,8 @@
               <item row="1" column="3"><widget class="QDoubleSpinBox" name="spnCustOpeningUdhaar"><property name="prefix"><string>Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
               <item row="1" column="4"><widget class="QPushButton" name="btnAddCustomer"><property name="text"><string>+ Add Customer</string></property></widget></item>
               <item row="1" column="5"><widget class="QPushButton" name="btnUpdateCustomer"><property name="text"><string>Save Changes</string></property></widget></item>
-              <item row="1" column="6"><widget class="QPushButton" name="btnCancelCustEdit"><property name="text"><string>Cancel</string></property></widget></item>
+              <item row="1" column="6"><widget class="QPushButton" name="btnDeleteCustomer"><property name="text"><string>Delete</string></property></widget></item>
+              <item row="1" column="7"><widget class="QPushButton" name="btnCancelCustEdit"><property name="text"><string>Cancel</string></property></widget></item>
              </layout>
             </widget>
            </item>

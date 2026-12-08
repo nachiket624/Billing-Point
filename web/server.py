@@ -443,6 +443,31 @@ def create_variant(payload: VariantPayload) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.put("/api/variants/{variant_id}")
+def update_variant(variant_id: int, payload: VariantPayload) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            v = BillingService(session, actor="web-pos").update_variant(
+                variant_id,
+                sku=payload.sku,
+                name=payload.name,
+                category=payload.category,
+                brand=payload.brand,
+                fabric=payload.fabric,
+                unit_type=payload.unit_type,
+                gst_rate=payload.gst_rate,
+                barcode=payload.barcode,
+                size=payload.size,
+                colour=payload.colour,
+                purchase_price=payload.purchase_price,
+                selling_price=payload.selling_price,
+                stock_qty=payload.stock_qty,
+            )
+            return {"id": v.id, "barcode": v.barcode, "name": v.product.name}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.put("/api/variants/{variant_id}/stock")
 def update_variant_stock(
     variant_id: int, payload: StockUpdatePayload
@@ -456,6 +481,16 @@ def update_variant_stock(
                 selling_price=payload.selling_price,
             )
             return {"id": v.id, "stock_qty": float(v.stock_qty)}
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/variants/{variant_id}")
+def delete_variant(variant_id: int) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            deleted = BillingService(session, actor="web-pos").delete_variant(variant_id)
+            return {"deleted": deleted}
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

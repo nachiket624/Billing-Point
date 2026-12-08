@@ -712,6 +712,143 @@ class BillingService:
         )
         return variant
 
+    def update_variant(
+        self,
+        variant_id: int,
+        *,
+        sku: str = "",
+        name: str,
+        category: str,
+        brand: str | None = None,
+        fabric: str | None = None,
+        unit_type: str = "PCS",
+        gst_rate: Decimal = Decimal("5.00"),
+        barcode: str,
+        size: str = "Free",
+        colour: str = "Default",
+        purchase_price: Decimal = Decimal("0.00"),
+        selling_price: Decimal = Decimal("0.00"),
+        stock_qty: Decimal = Decimal("0.00"),
+    ) -> ProductVariant:
+        """Update product and variant details, checking for duplicate barcodes."""
+        if not name.strip():
+            raise ValueError("Product Name is required")
+        variant = self.session.scalar(
+            select(ProductVariant)
+            .where(ProductVariant.id == variant_id)
+            .options(selectinload(ProductVariant.product))
+        )
+        if not variant:
+            raise ValueError(f"Variant {variant_id} not found")
+        clean_barcode = barcode.strip()
+        if not clean_barcode:
+            clean_barcode = variant.barcode
+        dup = self.session.scalar(
+            select(ProductVariant)
+            .where(
+                ProductVariant.barcode == clean_barcode,
+                ProductVariant.id != variant_id,
+            )
+            .options(selectinload(ProductVariant.product))
+        )
+        if dup:
+            dup_name = dup.product.name if dup.product else f"Variant #{dup.id}"
+            raise ValueError(
+                f"Warning: Product barcode '{clean_barcode}' already exists in inventory for '{dup_name}' ({dup.size}/{dup.colour})."
+            )
+        prev = variant.to_snapshot()
+        prod = variant.product
+        if prod is not None:
+            if sku.strip():
+                prod.sku = sku.strip()
+            prod.name = name.strip()
+            prod.category = category.strip() or prod.category
+            prod.brand = brand.strip() if brand and brand.strip() else None
+            prod.fabric = fabric.strip() if fabric and fabric.strip() else None
+            prod.unit_type = unit_type.strip() or prod.unit_type
+            prod.gst_rate = _q(gst_rate)
+        variant.barcode = clean_barcode
+        variant.size = size.strip() or "Free"
+        variant.colour = colour.strip() or "Default"
+        variant.purchase_price = _q(purchase_price)
+        variant.selling_price = _q(selling_price)
+        variant.stock_qty = _q(stock_qty)
+        self.session.flush()
+        record_change(
+            self.session,
+            entity_type="variant",
+            entity_id=variant.id,
+            document_ref=variant.barcode,
+            version=self._next_log_version("variant", variant.id),
+            action="UPDATE",
+            summary=(
+                f"Edited product '{prod.name if prod else variant.barcode}' "
+                f"({variant.barcode}, {variant.size}/{variant.colour})"
+            ),
+            previous_snapshot=prev,
+            new_snapshot=variant.to_snapshot(),
+            actor=self.actor,
+        )
+        return variant
+
+    def delete_variant(self, variant_id: int) -> dict[str, Any]:
+        """Delete a product variant (and orphan parent product) if not used in billing/purchases/returns."""
+        variant = self.session.scalar(
+            select(ProductVariant)
+            .where(ProductVariant.id == variant_id)
+            .options(selectinload(ProductVariant.product))
+        )
+        if not variant:
+            raise ValueError(f"Product variant {variant_id} not found")
+        prod_name = variant.product.name if variant.product else f"Variant #{variant_id}"
+        used_in_inv = self.session.scalar(
+            select(InvoiceItem.id).where(InvoiceItem.variant_id == variant_id).limit(1)
+        )
+        used_in_purch = self.session.scalar(
+            select(PurchaseItem.id).where(PurchaseItem.variant_id == variant_id).limit(1)
+        )
+        used_in_ret = self.session.scalar(
+            select(SalesReturnItem.id)
+            .where(
+                (SalesReturnItem.variant_id == variant_id)
+                | (SalesReturnItem.exchange_variant_id == variant_id)
+            )
+            .limit(1)
+        )
+        if used_in_inv or used_in_purch or used_in_ret:
+            raise ValueError(
+                f"Cannot delete '{prod_name}' ({variant.barcode}) because it is used in existing invoices, purchases, or returns."
+            )
+        prev = variant.to_snapshot()
+        doc_ref = variant.barcode
+        log_ver = self._next_log_version("variant", variant.id)
+        summary = f"Deleted product '{prod_name}' ({variant.barcode}, {variant.size}/{variant.colour})"
+        parent_prod = variant.product
+        self.session.delete(variant)
+        self.session.flush()
+        if parent_prod is not None:
+            remaining = self.session.scalar(
+                select(ProductVariant.id)
+                .where(ProductVariant.product_id == parent_prod.id)
+                .limit(1)
+            )
+            if not remaining:
+                self.session.delete(parent_prod)
+                self.session.flush()
+        record_change(
+            self.session,
+            entity_type="variant",
+            entity_id=variant_id,
+            document_ref=doc_ref,
+            version=log_ver,
+            action="DELETE",
+            summary=summary,
+            previous_snapshot=prev,
+            new_snapshot=None,
+            actor=self.actor,
+        )
+        return prev
+
     # --- POS Invoices ---
     def next_invoice_number(self) -> str:
         latest_id = self.session.scalar(

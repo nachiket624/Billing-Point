@@ -338,8 +338,16 @@
       <h2 style="margin-top:0;" data-i18n="page_inventory">Products & Stock</h2>
       <div class="card">
         <div class="grid-4 inv-form-grid" style="margin-bottom:10px;">
-          <div class="fld"><label>Product Name *</label><input id="invName" placeholder="e.g. Banarasi Saree" /></div>
-          <div class="fld"><label>Category</label><input id="invCategory" list="invCatList" value="Saree" placeholder="Pick or type category" /></div>
+          <div class="fld"><label>Product Name *</label><input id="invName" placeholder="e.g. Banarasi Saree" oninput="if(!editingVariantId) renderVariantsTable()" /></div>
+          <div class="fld"><label>Category</label>
+            <select id="invCategory">
+              <option value="Saree">Saree</option><option value="Suit">Suit</option><option value="Shirt">Shirt</option>
+              <option value="Jeans">Jeans</option><option value="Kids Wear">Kids Wear</option><option value="Fabric">Fabric</option>
+              <option value="Jewellery">Jewellery</option><option value="Makeup">Makeup</option><option value="Cosmetics">Cosmetics</option>
+              <option value="Bangles">Bangles</option><option value="Accessories">Accessories</option><option value="Footwear">Footwear</option>
+              <option value="General">General</option>
+            </select>
+          </div>
           <div class="fld"><label>Brand</label><input id="invBrand" list="invBrandList" placeholder="Pick or type brand" /></div>
           <div class="fld"><label>Unit &amp; GST</label>
             <div class="fld-split-2">
@@ -382,7 +390,10 @@
         <datalist id="invBrandList"></datalist>
         <div class="row" style="justify-content:space-between; align-items:center;">
           <div id="invBarcodeWarn" style="display:none; flex:1; padding:8px 12px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:0.86rem; font-weight:700;"></div>
-          <button class="btn btn-primary" onclick="addVariant()" style="margin-left:auto;">+ Add Product</button>
+          <div class="row" style="margin-left:auto; gap:8px;">
+            <button id="btnCancelVarEdit" class="btn" style="display:none;" onclick="cancelVariantEdit()">Cancel</button>
+            <button id="btnSaveVariant" class="btn btn-primary" onclick="addVariant()">+ Add Product</button>
+          </div>
         </div>
       </div>
       <div class="card" style="overflow-x:auto;">
@@ -1014,6 +1025,15 @@ async function refreshAll() {
   }
   onRetTypeChange();
 
+  const catSel = document.getElementById('invCategory');
+  if (catSel) {
+    const curCat = catSel.value || 'Saree';
+    const baseCats = ['Saree','Suit','Shirt','Jeans','Kids Wear','Fabric','Jewellery','Makeup','Cosmetics','Bangles','Accessories','Footwear','General'];
+    variants.forEach(v => { if (v.category && !baseCats.includes(v.category)) baseCats.push(v.category); });
+    catSel.innerHTML = baseCats.map(c => `<option value="${c}">${c}</option>`).join('');
+    if (baseCats.includes(curCat)) catSel.value = curCat;
+  }
+
   renderVariantsTable();
   document.getElementById('tblPurchases').innerHTML = purchases.map(p => `<tr><td>${p.purchase_number}</td><td>${p.supplier_name}</td><td>Rs. ${p.input_gst_total.toFixed(2)}</td><td>Rs. ${p.grand_total.toFixed(2)}</td><td>Rs. ${p.balance_due.toFixed(2)}</td></tr>`).join('');
   document.getElementById('tblReturns').innerHTML = returns.map(r => `<tr><td>${r.return_number}</td><td>${r.invoice_number}</td><td>${r.customer_name}</td><td>${r.return_type}</td><td>Rs. ${r.refund_credit_amount.toFixed(2)}</td><td><button class="btn btn-sm" onclick="window.open('/api/returns/${r.id}/print','_blank')">Print Bill</button></td></tr>`).join('');
@@ -1072,7 +1092,9 @@ function showToast(msg, type = 'success') {
 }
 
 function renderVariantsTable() {
-  const q = (document.getElementById('invSearch')?.value || '').trim().toLowerCase();
+  const sq = (document.getElementById('invSearch')?.value || '').trim().toLowerCase();
+  const nq = (!editingVariantId ? (document.getElementById('invName')?.value || '').trim().toLowerCase() : '');
+  const q = sq || nq;
   const list = q
     ? allVariants.filter(v => `${v.barcode} ${v.name} ${v.category} ${v.brand || ''} ${v.size} ${v.colour}`.toLowerCase().includes(q))
     : allVariants;
@@ -1088,7 +1110,7 @@ function renderVariantsTable() {
       <td>Rs. ${v.purchase_price.toFixed(2)}</td>
       <td>Rs. ${v.selling_price.toFixed(2)}</td>
       <td><div class="row" style="gap:6px;flex-wrap:nowrap;"><input id="stk_${v.id}" type="number" value="${Math.round(qty)}" style="width:72px;"/>${badge}</div></td>
-      <td><button class="btn btn-sm" onclick="updateStock(${v.id})">Save</button></td>
+      <td><div class="row" style="gap:6px;flex-wrap:nowrap;"><button class="btn btn-sm" onclick="editVariant(${v.id})">Edit</button><button class="btn btn-sm" onclick="updateStock(${v.id})">Save</button><button class="btn btn-sm btn-danger" onclick="deleteVariant(${v.id})">Delete</button></div></td>
     </tr>`;
   }).join('') : '<tr><td colspan="8" style="color:#64748B;">No matching products found.</td></tr>';
 }
@@ -1571,6 +1593,8 @@ async function closeScanner() {
   scannerBusy = false;
 }
 
+let editingVariantId = null;
+
 function checkInvBarcodeDuplicate(showPopup = false) {
   const code = (document.getElementById('invBarcode')?.value || '').trim();
   const warnEl = document.getElementById('invBarcodeWarn');
@@ -1578,7 +1602,9 @@ function checkInvBarcodeDuplicate(showPopup = false) {
     if (warnEl) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
     return null;
   }
-  const match = allVariants.find(v => (v.barcode || '').toLowerCase() === code.toLowerCase());
+  const match = allVariants.find(
+    v => (v.barcode || '').toLowerCase() === code.toLowerCase() && v.id !== editingVariantId
+  );
   if (match) {
     const msg = `Warning: Product barcode "${code}" is already in product inventory for "${match.name}" (${match.size}/${match.colour}).`;
     if (warnEl) {
@@ -1590,6 +1616,50 @@ function checkInvBarcodeDuplicate(showPopup = false) {
   }
   if (warnEl) { warnEl.style.display = 'none'; warnEl.textContent = ''; }
   return null;
+}
+
+function editVariant(id) {
+  const v = allVariants.find(x => x.id === id);
+  if (!v) return;
+  editingVariantId = v.id;
+  document.getElementById('invName').value = v.name || '';
+  document.getElementById('invCategory').value = v.category || 'Saree';
+  document.getElementById('invBrand').value = v.brand || '';
+  document.getElementById('invUnit').value = v.unit_type || 'PCS';
+  const gstSel = document.getElementById('invGstRate');
+  if (gstSel) {
+    const gVal = String(Math.round(Number(v.gst_rate ?? 5)));
+    if (Array.from(gstSel.options).some(o => o.value === gVal)) gstSel.value = gVal;
+  }
+  document.getElementById('invBarcode').value = v.barcode || '';
+  document.getElementById('invSize').value = v.size || 'Free';
+  document.getElementById('invColour').value = v.colour || 'Default';
+  if (document.getElementById('invCostPrice')) document.getElementById('invCostPrice').value = Number(v.purchase_price || 0);
+  document.getElementById('invPrice').value = Number(v.selling_price || 0);
+  document.getElementById('invStock').value = Math.round(Number(v.stock_qty || 0));
+  document.getElementById('btnSaveVariant').textContent = 'Save Changes';
+  document.getElementById('btnCancelVarEdit').style.display = 'inline-block';
+  checkInvBarcodeDuplicate(false);
+  document.getElementById('page-inventory')?.scrollIntoView({ behavior: 'smooth' });
+}
+
+function cancelVariantEdit() {
+  editingVariantId = null;
+  document.getElementById('invName').value = '';
+  document.getElementById('invCategory').value = 'Saree';
+  document.getElementById('invBrand').value = '';
+  document.getElementById('invUnit').value = 'PCS';
+  if (document.getElementById('invGstRate')) document.getElementById('invGstRate').value = '5';
+  document.getElementById('invBarcode').value = '';
+  document.getElementById('invSize').value = 'Free';
+  document.getElementById('invColour').value = 'Default';
+  if (document.getElementById('invCostPrice')) document.getElementById('invCostPrice').value = '';
+  document.getElementById('invPrice').value = '';
+  document.getElementById('invStock').value = '';
+  document.getElementById('btnSaveVariant').textContent = '+ Add Product';
+  document.getElementById('btnCancelVarEdit').style.display = 'none';
+  checkInvBarcodeDuplicate(false);
+  renderVariantsTable();
 }
 
 function autoInvBarcode() {
@@ -1604,28 +1674,29 @@ async function addVariant() {
   if (checkInvBarcodeDuplicate(true)) return;
   const name = document.getElementById('invName').value.trim();
   if (!name) { showToast('Please enter a Product Name.', 'error'); return; }
+  const payload = {
+    name,
+    category: document.getElementById('invCategory').value,
+    brand: document.getElementById('invBrand').value,
+    unit_type: document.getElementById('invUnit').value.trim() || 'PCS',
+    gst_rate: parseFloat(document.getElementById('invGstRate')?.value || '5'),
+    barcode: document.getElementById('invBarcode').value,
+    size: document.getElementById('invSize').value,
+    colour: document.getElementById('invColour').value,
+    purchase_price: parseFloat(document.getElementById('invCostPrice')?.value || '0'),
+    selling_price: parseFloat(document.getElementById('invPrice').value || '0'),
+    stock_qty: parseInt(document.getElementById('invStock').value || '0', 10),
+  };
+  const wasEditing = Boolean(editingVariantId);
   try {
-    await api('/api/variants', { method: 'POST', body: JSON.stringify({
-      name,
-      category: document.getElementById('invCategory').value,
-      brand: document.getElementById('invBrand').value,
-      unit_type: document.getElementById('invUnit').value.trim() || 'PCS',
-      gst_rate: parseFloat(document.getElementById('invGstRate')?.value || '5'),
-      barcode: document.getElementById('invBarcode').value,
-      size: document.getElementById('invSize').value,
-      colour: document.getElementById('invColour').value,
-      purchase_price: parseFloat(document.getElementById('invCostPrice')?.value || '0'),
-      selling_price: parseFloat(document.getElementById('invPrice').value || '0'),
-      stock_qty: parseInt(document.getElementById('invStock').value || '0', 10),
-    })});
-    document.getElementById('invName').value = '';
-    document.getElementById('invBarcode').value = '';
-    if (document.getElementById('invCostPrice')) document.getElementById('invCostPrice').value = '';
-    document.getElementById('invPrice').value = '';
-    document.getElementById('invStock').value = '';
-    checkInvBarcodeDuplicate(false);
+    if (editingVariantId) {
+      await api(`/api/variants/${editingVariantId}`, { method: 'PUT', body: JSON.stringify(payload) });
+    } else {
+      await api('/api/variants', { method: 'POST', body: JSON.stringify(payload) });
+    }
+    cancelVariantEdit();
     await refreshAll();
-    showToast(`Added "${name}" to inventory.`);
+    showToast(wasEditing ? `Updated "${name}".` : `Added "${name}" to inventory.`);
   } catch (e) { showToast(e.message, 'error'); }
 }
 
@@ -1634,6 +1705,19 @@ async function updateStock(id) {
   await api(`/api/variants/${id}/stock`, { method: 'PUT', body: JSON.stringify({ stock_qty: qty }) });
   await refreshAll();
   showToast('Stock updated.');
+}
+
+async function deleteVariant(id) {
+  const v = allVariants.find(x => x.id === id);
+  const label = v ? `${v.name} (${v.barcode})` : `Product #${id}`;
+  if (!confirm(`Delete ${label} from inventory?`)) return;
+  try {
+    await api(`/api/variants/${id}`, { method: 'DELETE' });
+    await refreshAll();
+    showToast(`Deleted "${v ? v.name : label}".`);
+  } catch (e) {
+    showToast(e?.message || String(e), 'error');
+  }
 }
 
 function setPurchSegment(mode) {

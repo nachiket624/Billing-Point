@@ -987,6 +987,49 @@ def test_100_customers_end_to_end_workflow(db_session):
     assert deleted["phone"] == unused_cust.phone
     assert len(svc.list_customers()) == 99
 
+    # Product variant with invoices cannot be deleted; unused product can be deleted
+    with pytest.raises(ValueError, match="Cannot delete.*used in existing"):
+        svc.delete_variant(v.id)
+    v_unused = svc.create_product_with_variant(
+        name="Unused Scarf",
+        category="Accessories",
+        brand="FabIndia",
+        fabric="Cotton",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        sku="SCF-DEL-01",
+        barcode="8999888",
+        size="Free",
+        colour="Yellow",
+        purchase_price=Decimal("200.00"),
+        selling_price=Decimal("350.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    del_v = svc.delete_variant(v_unused.id)
+    assert del_v["barcode"] == "8999888"
+    assert all(x.id != v_unused.id for x in svc.search_variants(""))
+
+    # Edit existing product variant (name, price, colour, gst)
+    updated_v = svc.update_variant(
+        v.id,
+        name="Silk Dupatta Deluxe",
+        category="Accessories",
+        brand="FabIndia",
+        unit_type="PCS",
+        gst_rate=Decimal("12.00"),
+        barcode=v.barcode,
+        size="Free",
+        colour="Gold",
+        purchase_price=Decimal("700.00"),
+        selling_price=Decimal("1200.00"),
+        stock_qty=v.stock_qty,
+    )
+    assert updated_v.product.name == "Silk Dupatta Deluxe"
+    assert updated_v.selling_price == Decimal("1200.00")
+    assert updated_v.colour == "Gold"
+    assert updated_v.product.gst_rate == Decimal("12.00")
+
+
 
 
 

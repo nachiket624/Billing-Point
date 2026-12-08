@@ -150,6 +150,7 @@ class BillingMainWindow:
         self._processing_return: bool = False
         self.last_invoice_id: int | None = None
         self.editing_invoice_id: int | None = None
+        self.editing_variant_id: int | None = None
         self.current_grand_total: Decimal = Decimal("0.00")
         self.current_chart_data: dict[str, Decimal] = {}
         self.pos_suggestion_map: dict[str, int] = {}
@@ -225,6 +226,7 @@ class BillingMainWindow:
         self._install_scale_shortcuts()
         self.set_pos_segment("new")
         self._clear_customer_form()
+        self._clear_variant_form()
         self.set_customer_segment("add")
         self.set_settings_tab("store")
         self.set_purchase_segment("new")
@@ -921,10 +923,14 @@ class BillingMainWindow:
         w.lblPosCostWarning.setVisible(False)
 
         w.btnAddVariant.clicked.connect(self.on_add_variant)
+        w.btnUpdateVariant.clicked.connect(self.on_update_variant)
+        w.btnCancelVarEdit.clicked.connect(self._clear_variant_form)
         w.btnUpdateStock.clicked.connect(self.on_update_variant_stock)
+        w.btnDeleteVariant.clicked.connect(self.on_delete_variant)
         w.tblVariants.itemSelectionChanged.connect(self.on_select_variant_row)
         w.btnScanInvBarcode.clicked.connect(self.on_scan_inv_barcode)
         w.txtInvBarcode.returnPressed.connect(self.on_inv_barcode_scanned)
+        w.txtInvName.textChanged.connect(self.on_inv_name_filter_changed)
         w.btnGenBarcode.clicked.connect(self.on_generate_barcode)
         w.btnPrintLabel.clicked.connect(self.on_print_barcode_label)
         w.btnExportBarcodes.clicked.connect(self.on_export_barcodes_excel)
@@ -2630,6 +2636,36 @@ class BillingMainWindow:
             f"Exported {len(selected_ids)} item(s) to:\n{path}",
         )
 
+    def on_inv_name_filter_changed(self, text: str) -> None:
+        if self.editing_variant_id is not None:
+            return
+        q = text.strip().lower()
+        tbl = self.window.tblVariants
+        for row in range(tbl.rowCount()):
+            name_item = tbl.item(row, 3)
+            bc_item = tbl.item(row, 2)
+            row_txt = f"{name_item.text() if name_item else ''} {bc_item.text() if bc_item else ''}".lower()
+            tbl.setRowHidden(row, bool(q) and q not in row_txt)
+
+    def _clear_variant_form(self) -> None:
+        w = self.window
+        self.editing_variant_id = None
+        w.btnAddVariant.setVisible(True)
+        w.btnUpdateVariant.setVisible(False)
+        w.btnCancelVarEdit.setVisible(False)
+        w.txtInvSku.clear()
+        w.txtInvName.clear()
+        w.txtInvBrand.clear()
+        w.txtInvFabric.clear()
+        w.txtInvUnit.setText("PCS")
+        w.cmbInvGst.setCurrentIndex(0)
+        w.txtInvBarcode.clear()
+        w.txtInvSize.clear()
+        w.txtInvColour.clear()
+        w.spnInvCost.setValue(0.0)
+        w.spnInvPrice.setValue(0.0)
+        w.spnInvStock.setValue(0.0)
+
     def on_select_variant_row(self) -> None:
         row = self.window.tblVariants.currentRow()
         if row < 0:
@@ -2644,14 +2680,66 @@ class BillingMainWindow:
             if not v:
                 return
             w = self.window
+            self.editing_variant_id = v.id
             w.txtInvSku.setText(v.product.sku)
             w.txtInvName.setText(v.product.name)
+            w.cmbInvCategory.setCurrentText(v.product.category)
+            w.txtInvBrand.setText(v.product.brand or "")
+            w.txtInvFabric.setText(v.product.fabric or "")
+            w.txtInvUnit.setText(v.product.unit_type or "PCS")
+            gst_label = f"GST: {int(v.product.gst_rate)}%"
+            gst_idx = w.cmbInvGst.findText(gst_label)
+            if gst_idx >= 0:
+                w.cmbInvGst.setCurrentIndex(gst_idx)
             w.txtInvBarcode.setText(v.barcode)
             w.txtInvSize.setText(v.size)
             w.txtInvColour.setText(v.colour)
             w.spnInvCost.setValue(float(v.purchase_price))
             w.spnInvPrice.setValue(float(v.selling_price))
             w.spnInvStock.setValue(float(v.stock_qty))
+            w.btnAddVariant.setVisible(False)
+            w.btnUpdateVariant.setVisible(True)
+            w.btnCancelVarEdit.setVisible(True)
+
+    def on_update_variant(self) -> None:
+        if not self.editing_variant_id:
+            return
+        if not self.window.txtInvName.text().strip():
+            QMessageBox.warning(
+                self.window, "Validation", "Please enter a Product Name."
+            )
+            return
+        try:
+            with session_scope() as session:
+                BillingService(session).update_variant(
+                    self.editing_variant_id,
+                    sku=self.window.txtInvSku.text(),
+                    name=self.window.txtInvName.text(),
+                    category=self.window.cmbInvCategory.currentText().strip() or "General",
+                    brand=self.window.txtInvBrand.text().strip(),
+                    fabric=self.window.txtInvFabric.text().strip(),
+                    unit_type=self.window.txtInvUnit.text().strip() or "PCS",
+                    gst_rate=Decimal(
+                        self.window.cmbInvGst.currentText()
+                        .replace("GST:", "")
+                        .replace("%", "")
+                        .strip()
+                        or "0"
+                    ),
+                    barcode=self.window.txtInvBarcode.text(),
+                    size=self.window.txtInvSize.text() or "Free",
+                    colour=self.window.txtInvColour.text() or "Default",
+                    purchase_price=Decimal(str(self.window.spnInvCost.value())),
+                    selling_price=Decimal(str(self.window.spnInvPrice.value())),
+                    stock_qty=Decimal(str(self.window.spnInvStock.value())),
+                )
+            self._clear_variant_form()
+            self.refresh_all()
+            QMessageBox.information(
+                self.window, "Product Updated", "Product details saved."
+            )
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Update Product", str(exc))
 
     def on_update_variant_stock(self) -> None:
         row = self.window.tblVariants.currentRow()
@@ -2677,6 +2765,45 @@ class BillingMainWindow:
             QMessageBox.information(self.window, "Stock Updated", msg)
         except Exception as exc:
             QMessageBox.warning(self.window, "Update Stock", str(exc))
+
+    def on_delete_variant(self) -> None:
+        row = self.window.tblVariants.currentRow()
+        if row < 0:
+            QMessageBox.information(
+                self.window,
+                "Select Product",
+                "Please select a product row in the table to delete.",
+            )
+            return
+        id_item = self.window.tblVariants.item(row, 1)
+        name_item = self.window.tblVariants.item(row, 3)
+        bc_item = self.window.tblVariants.item(row, 2)
+        if not id_item:
+            return
+        vid = int(id_item.text())
+        label = (
+            f"{name_item.text()} ({bc_item.text()})"
+            if name_item and bc_item
+            else f"Product #{vid}"
+        )
+        reply = QMessageBox.question(
+            self.window,
+            "Confirm Delete Product",
+            f"Delete {label} from inventory?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if reply != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            with session_scope() as session:
+                BillingService(session).delete_variant(vid)
+            self.refresh_all()
+            QMessageBox.information(
+                self.window, "Product Deleted", f"Deleted {label}."
+            )
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Cannot Delete Product", str(exc))
 
     def on_add_variant(self) -> None:
         if not self.window.txtInvName.text().strip():
@@ -2707,10 +2834,7 @@ class BillingMainWindow:
                     selling_price=Decimal(str(self.window.spnInvPrice.value())),
                     stock_qty=Decimal(str(self.window.spnInvStock.value())),
                 )
-            self.window.txtInvSku.clear()
-            self.window.txtInvName.clear()
-            self.window.txtInvBarcode.clear()
-            self.window.txtInvUnit.setText("PCS")
+            self._clear_variant_form()
             self.refresh_all()
         except Exception as exc:
             QMessageBox.warning(self.window, "Inventory", str(exc))

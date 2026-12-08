@@ -16,33 +16,33 @@
 
 ## 3. Live Change Tracking Log
 <!-- CHANGE_LOG_START -->
-_Last synced: 2026-12-08 15:17:02_
+_Last synced: 2026-12-08 20:25:40_
 
 | Timestamp | Entity | Document Ref | Ver | Action | Actor | Summary |
 | --- | --- | --- | --- | --- | --- | --- |
-| 2026-12-08 09:47:02 | invoice | INV-DEMO-005 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-005 for Rohan Textiles total=4725.00 (PAID) |
-| 2026-12-08 09:47:02 | invoice | INV-DEMO-004 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-004 for Ananya Patel total=5437.88 (PAID) |
-| 2026-12-08 09:47:02 | invoice | INV-DEMO-003 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-003 for Meera Boutique total=5586.00 (PAID) |
-| 2026-12-08 09:47:02 | invoice | INV-DEMO-002 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-002 for Vikram Singh total=4936.64 (PAID) |
-| 2026-12-08 09:47:02 | invoice | INV-DEMO-001 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-001 for Priya Sharma total=3832.50 (PAID) |
-| 2026-12-08 09:47:02 | customer | CUST-0100 | v1 | CREATE | demo-seed | Created customer 'Shraddha Deshmukh' (9810000100) |
-| 2026-12-08 09:47:02 | customer | CUST-0099 | v1 | CREATE | demo-seed | Created customer 'Sagar Mane' (9810000099) |
-| 2026-12-08 09:47:02 | customer | CUST-0098 | v1 | CREATE | demo-seed | Created customer 'Rajesh Patil' (9810000098) |
-| 2026-12-08 09:47:02 | customer | CUST-0097 | v1 | CREATE | demo-seed | Created customer 'Pankaj Gupta' (9810000097) |
-| 2026-12-08 09:47:02 | customer | CUST-0096 | v1 | CREATE | demo-seed | Created customer 'Maya Chavan' (9810000096) |
-| 2026-12-08 09:47:02 | customer | CUST-0095 | v1 | CREATE | demo-seed | Created customer 'Karan Mehta' (9810000095) |
-| 2026-12-08 09:47:02 | customer | CUST-0094 | v1 | CREATE | demo-seed | Created customer 'Deepika Gokhale' (9810000094) |
-| 2026-12-08 09:47:02 | customer | CUST-0093 | v1 | CREATE | demo-seed | Created customer 'Aditi Reddy' (9810000093) |
-| 2026-12-08 09:47:02 | customer | CUST-0092 | v1 | CREATE | demo-seed | Created customer 'Tushar Sawant' (9810000092) |
-| 2026-12-08 09:47:02 | customer | CUST-0091 | v1 | CREATE | demo-seed | Created customer 'Siddharth Kulkarni' (9810000091) |
-| 2026-12-08 09:47:02 | customer | CUST-0090 | v1 | CREATE | demo-seed | Created customer 'Sameer Raut' (9810000090) |
-| 2026-12-08 09:47:02 | customer | CUST-0089 | v1 | CREATE | demo-seed | Created customer 'Rashmi Pawar' (9810000089) |
-| 2026-12-08 09:47:02 | customer | CUST-0088 | v1 | CREATE | demo-seed | Created customer 'Prachi Agarwal' (9810000088) |
-| 2026-12-08 09:47:02 | customer | CUST-0087 | v1 | CREATE | demo-seed | Created customer 'Neha Jadhav' (9810000087) |
-| 2026-12-08 09:47:02 | customer | CUST-0086 | v1 | CREATE | demo-seed | Created customer 'Kiran Nair' (9810000086) |
-| 2026-12-08 09:47:02 | customer | CUST-0085 | v1 | CREATE | demo-seed | Created customer 'Diya Bhosale' (9810000085) |
-| 2026-12-08 09:47:02 | customer | CUST-0084 | v1 | CREATE | demo-seed | Created customer 'Amruta Malhotra' (9810000084) |
-| 2026-12-08 09:47:02 | customer | CUST-0083 | v1 | CREATE | demo-seed | Created customer 'Vaishali Gaikwad' (9810000083) |
-| 2026-12-08 09:47:02 | customer | CUST-0082 | v1 | CREATE | demo-seed | Created customer 'Sonal Joshi' (9810000082) |
-| 2026-12-08 09:47:02 | customer | CUST-0081 | v1 | CREATE | demo-seed | Created customer 'Sanjay Bansal' (9810000081) |
+| 2026-12-08 14:55:40 | invoice | INV-DEMO-005 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-005 for Rohan Textiles total=4725.00 (PAID) |
+| 2026-12-08 14:55:40 | invoice | INV-DEMO-004 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-004 for Ananya Patel total=5437.88 (PAID) |
+| 2026-12-08 14:55:40 | invoice | INV-DEMO-003 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-003 for Meera Boutique total=5586.00 (PAID) |
+| 2026-12-08 14:55:40 | invoice | INV-DEMO-002 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-002 for Vikram Singh total=4936.64 (PAID) |
+| 2026-12-08 14:55:40 | invoice | INV-DEMO-001 | v1 | CREATE | demo-seed | POS Bill INV-DEMO-001 for Priya Sharma total=3832.50 (PAID) |
+| 2026-12-08 14:55:40 | customer | CUST-0100 | v1 | CREATE | demo-seed | Created customer 'Shraddha Deshmukh' (9810000100) |
+| 2026-12-08 14:55:40 | customer | CUST-0099 | v1 | CREATE | demo-seed | Created customer 'Sagar Mane' (9810000099) |
+| 2026-12-08 14:55:40 | customer | CUST-0098 | v1 | CREATE | demo-seed | Created customer 'Rajesh Patil' (9810000098) |
+| 2026-12-08 14:55:40 | customer | CUST-0097 | v1 | CREATE | demo-seed | Created customer 'Pankaj Gupta' (9810000097) |
+| 2026-12-08 14:55:40 | customer | CUST-0096 | v1 | CREATE | demo-seed | Created customer 'Maya Chavan' (9810000096) |
+| 2026-12-08 14:55:40 | customer | CUST-0095 | v1 | CREATE | demo-seed | Created customer 'Karan Mehta' (9810000095) |
+| 2026-12-08 14:55:40 | customer | CUST-0094 | v1 | CREATE | demo-seed | Created customer 'Deepika Gokhale' (9810000094) |
+| 2026-12-08 14:55:40 | customer | CUST-0093 | v1 | CREATE | demo-seed | Created customer 'Aditi Reddy' (9810000093) |
+| 2026-12-08 14:55:40 | customer | CUST-0092 | v1 | CREATE | demo-seed | Created customer 'Tushar Sawant' (9810000092) |
+| 2026-12-08 14:55:40 | customer | CUST-0091 | v1 | CREATE | demo-seed | Created customer 'Siddharth Kulkarni' (9810000091) |
+| 2026-12-08 14:55:40 | customer | CUST-0090 | v1 | CREATE | demo-seed | Created customer 'Sameer Raut' (9810000090) |
+| 2026-12-08 14:55:40 | customer | CUST-0089 | v1 | CREATE | demo-seed | Created customer 'Rashmi Pawar' (9810000089) |
+| 2026-12-08 14:55:40 | customer | CUST-0088 | v1 | CREATE | demo-seed | Created customer 'Prachi Agarwal' (9810000088) |
+| 2026-12-08 14:55:40 | customer | CUST-0087 | v1 | CREATE | demo-seed | Created customer 'Neha Jadhav' (9810000087) |
+| 2026-12-08 14:55:40 | customer | CUST-0086 | v1 | CREATE | demo-seed | Created customer 'Kiran Nair' (9810000086) |
+| 2026-12-08 14:55:40 | customer | CUST-0085 | v1 | CREATE | demo-seed | Created customer 'Diya Bhosale' (9810000085) |
+| 2026-12-08 14:55:40 | customer | CUST-0084 | v1 | CREATE | demo-seed | Created customer 'Amruta Malhotra' (9810000084) |
+| 2026-12-08 14:55:40 | customer | CUST-0083 | v1 | CREATE | demo-seed | Created customer 'Vaishali Gaikwad' (9810000083) |
+| 2026-12-08 14:55:40 | customer | CUST-0082 | v1 | CREATE | demo-seed | Created customer 'Sonal Joshi' (9810000082) |
+| 2026-12-08 14:55:40 | customer | CUST-0081 | v1 | CREATE | demo-seed | Created customer 'Sanjay Bansal' (9810000081) |
 <!-- CHANGE_LOG_END -->

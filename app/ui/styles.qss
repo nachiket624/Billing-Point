@@ -371,7 +371,8 @@ QPushButton#btnPosWhatsApp:hover {
 /* Subtle Danger Button */
 QPushButton#btnPosClear,
 QPushButton#btnPosRemoveItem,
-QPushButton#btnDeleteCustomer {
+QPushButton#btnDeleteCustomer,
+QPushButton#btnDeleteVariant {
     background-color: #FEF2F2;
     color: #DC2626;
     border: 1px solid #FECACA;
@@ -379,7 +380,8 @@ QPushButton#btnDeleteCustomer {
 
 QPushButton#btnPosClear:hover,
 QPushButton#btnPosRemoveItem:hover,
-QPushButton#btnDeleteCustomer:hover {
+QPushButton#btnDeleteCustomer:hover,
+QPushButton#btnDeleteVariant:hover {
     background-color: #FEE2E2;
 }
 
@@ -620,7 +622,8 @@ QPushButton#btnSaveSupReminder:hover {
     background-color: #0D9488;
 }
 
-QPushButton#btnUpdateCustomer {
+QPushButton#btnUpdateCustomer,
+QPushButton#btnUpdateVariant {
     background-color: #2563EB;
     color: #FFFFFF;
     border: none;
@@ -629,7 +632,8 @@ QPushButton#btnUpdateCustomer {
     font-weight: 600;
 }
 
-QPushButton#btnUpdateCustomer:hover {
+QPushButton#btnUpdateCustomer:hover,
+QPushButton#btnUpdateVariant:hover {
     background-color: #1D4ED8;
 }
 

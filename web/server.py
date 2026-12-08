@@ -12,7 +12,7 @@ from typing import Any
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
@@ -55,14 +55,18 @@ app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
 # --- Pydantic Schemas ---
 class PosLinePayload(BaseModel):
-    variant_id: int
+    variant_id: int | None = None
     quantity: Decimal = Field(gt=0)
     item_discount: Decimal = Field(default=Decimal("0.00"), ge=0)
     unit_price: Decimal | None = None
+    description: str = ""
+    unit_type: str = "PCS"
+    gst_rate: Decimal = Decimal("0.00")
 
 
 class InvoicePayload(BaseModel):
-    customer_id: int
+    customer_id: int | None = None
+    manual_customer_name: str | None = None
     lines: list[PosLinePayload]
     bill_discount: Decimal = Decimal("0.00")
     paid_cash: Decimal = Decimal("0.00")
@@ -92,6 +96,11 @@ class StockUpdatePayload(BaseModel):
     stock_qty: Decimal
     purchase_price: Decimal | None = None
     selling_price: Decimal | None = None
+
+
+class CatalogImportPayload(BaseModel):
+    csv_text: str
+    mode: str = "append"
 
 
 class CustomerPayload(BaseModel):
@@ -419,6 +428,28 @@ def list_variants(q: str = Query(default="")) -> list[dict[str, Any]]:
         ]
 
 
+@app.get("/api/variants/export-catalog")
+def export_product_catalog() -> Response:
+    with session_scope() as session:
+        csv_text = BillingService(session).export_product_catalog_csv()
+    return Response(
+        content=csv_text,
+        media_type="text/csv",
+        headers={"Content-Disposition": "attachment; filename=product_catalog.csv"},
+    )
+
+
+@app.post("/api/variants/import-catalog")
+def import_product_catalog(payload: CatalogImportPayload) -> dict[str, Any]:
+    try:
+        with session_scope() as session:
+            return BillingService(session, actor="web-pos").import_product_catalog_csv(
+                payload.csv_text, mode=payload.mode
+            )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 @app.post("/api/variants")
 def create_variant(payload: VariantPayload) -> dict[str, Any]:
     try:
@@ -648,8 +679,8 @@ def list_invoices(q: str = Query(default="")) -> list[dict[str, Any]]:
         return [
             {
                 **inv.to_snapshot(),
-                "customer_name": inv.customer.name,
-                "customer_phone": inv.customer.phone,
+                "customer_name": inv.display_customer_name,
+                "customer_phone": "" if inv.customer.phone == "0000000000" else inv.customer.phone,
             }
             for inv in invoices
         ]
@@ -685,8 +716,8 @@ def get_invoice(
         wa_msg, wa_url = format_whatsapp_share(inv, store=store)
         return {
             **inv.to_snapshot(),
-            "customer_name": inv.customer.name,
-            "customer_phone": inv.customer.phone,
+            "customer_name": inv.display_customer_name,
+            "customer_phone": "" if inv.customer.phone == "0000000000" else inv.customer.phone,
             "thermal_text": format_thermal_receipt(
                 inv,
                 store=store,
@@ -845,29 +876,47 @@ def preview_draft_invoice_html(
 ) -> HTMLResponse:
     with session_scope() as session:
         svc = BillingService(session)
-        cust = next(
-            (c for c in svc.list_customers() if c.id == payload.customer_id), None
-        )
-        if not cust:
-            raise HTTPException(status_code=404, detail="Customer not found")
+        if payload.customer_id is None:
+            cust = svc.get_or_create_walkin_customer()
+        else:
+            cust = next(
+                (c for c in svc.list_customers() if c.id == payload.customer_id), None
+            )
+            if not cust:
+                raise HTTPException(status_code=404, detail="Customer not found")
         variants = {v.id: v for v in svc.search_variants("")}
         resolved = []
         for line in payload.lines:
-            v = variants.get(line.variant_id)
-            if not v:
-                raise HTTPException(
-                    status_code=404, detail=f"Variant {line.variant_id} not found"
+            if line.variant_id is not None:
+                v = variants.get(line.variant_id)
+                if not v:
+                    raise HTTPException(
+                        status_code=404, detail=f"Variant {line.variant_id} not found"
+                    )
+                resolved.append(
+                    (
+                        v,
+                        Decimal(str(line.quantity)),
+                        Decimal(str(line.item_discount)),
+                        Decimal(str(line.unit_price))
+                        if line.unit_price is not None
+                        else None,
+                    )
                 )
-            resolved.append(
-                (
-                    v,
-                    Decimal(str(line.quantity)),
-                    Decimal(str(line.item_discount)),
-                    Decimal(str(line.unit_price))
-                    if line.unit_price is not None
-                    else None,
+            else:
+                resolved.append(
+                    (
+                        None,
+                        Decimal(str(line.quantity)),
+                        Decimal(str(line.item_discount)),
+                        Decimal(str(line.unit_price or 0)),
+                        {
+                            "description": line.description or "Quick Item",
+                            "unit_type": line.unit_type or "PCS",
+                            "gst_rate": Decimal(str(line.gst_rate)),
+                        },
+                    )
                 )
-            )
         store = svc.get_store_settings()
         totals = calculate_pos_totals(
             resolved,
@@ -881,6 +930,7 @@ def preview_draft_invoice_html(
             paid_upi=Decimal(str(payload.paid_upi)),
             paid_card=Decimal(str(payload.paid_card)),
             paid_store_credit=Decimal(str(payload.paid_store_credit)),
+            manual_customer_name=payload.manual_customer_name,
         )
         use_history = (
             show_history
@@ -939,12 +989,16 @@ def create_invoice(payload: InvoicePayload) -> dict[str, Any]:
             svc = BillingService(session, actor="web-pos")
             inv = svc.create_pos_invoice(
                 customer_id=payload.customer_id,
+                manual_customer_name=payload.manual_customer_name,
                 lines=[
                     PosLineInput(
                         variant_id=l.variant_id,
                         quantity=l.quantity,
                         item_discount=l.item_discount,
                         unit_price=l.unit_price,
+                        description=l.description,
+                        unit_type=l.unit_type,
+                        gst_rate=l.gst_rate,
                     )
                     for l in payload.lines
                 ],
@@ -975,6 +1029,9 @@ def update_invoice(invoice_id: int, payload: InvoicePayload) -> dict[str, Any]:
                         quantity=l.quantity,
                         item_discount=l.item_discount,
                         unit_price=l.unit_price,
+                        description=l.description,
+                        unit_type=l.unit_type,
+                        gst_rate=l.gst_rate,
                     )
                     for l in payload.lines
                 ],

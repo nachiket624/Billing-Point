@@ -267,6 +267,7 @@ class Invoice(Base):
         Numeric(12, 2), nullable=False, default=Decimal("0.00")
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    manual_customer_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, nullable=False, server_default=func.now()
@@ -280,11 +281,19 @@ class Invoice(Base):
         back_populates="invoice", cascade="all, delete-orphan"
     )
 
+    @property
+    def display_customer_name(self) -> str:
+        manual = (self.manual_customer_name or "").strip()
+        if manual:
+            return manual
+        return self.customer.name if self.customer else "Walk-in Customer"
+
     def to_snapshot(self) -> dict[str, Any]:
         return {
             "id": self.id,
             "invoice_number": self.invoice_number,
             "customer_id": self.customer_id,
+            "manual_customer_name": self.manual_customer_name,
             "status": self.status,
             "issue_date": self.issue_date.isoformat() if self.issue_date else None,
             "subtotal": float(self.subtotal),

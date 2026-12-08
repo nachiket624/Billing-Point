@@ -271,6 +271,18 @@
               <input id="posQty" type="number" min="1" step="1" value="1" style="width:80px;" title="Qty" />
               <button class="btn btn-primary" onclick="openScanner()">📷 Scan</button>
             </div>
+            <div class="row" style="margin-top:8px; padding-top:8px; border-top:1px dashed #CBD5E1; gap:6px;">
+              <input id="posManualName" placeholder="Quick manual item (no DB)..." style="flex:2; min-width:140px;" onkeydown="if(event.key==='Enter'){ event.preventDefault(); addManualCartItem(); }" />
+              <input id="posManualQty" type="number" min="1" step="1" value="1" style="width:66px;" title="Qty" />
+              <input id="posManualRate" type="number" min="0" step="1" placeholder="Rate Rs." style="width:92px;" title="Rate Rs." onkeydown="if(event.key==='Enter'){ event.preventDefault(); addManualCartItem(); }" />
+              <select id="posManualGst" style="width:92px;" title="GST %">
+                <option value="0">GST 0%</option>
+                <option value="5" selected>GST 5%</option>
+                <option value="12">GST 12%</option>
+                <option value="18">GST 18%</option>
+              </select>
+              <button type="button" class="btn btn-sm" onclick="addManualCartItem()">+ Manual Item</button>
+            </div>
           </div>
           <div class="card" style="overflow-x:auto;">
             <table>
@@ -289,8 +301,15 @@
             <select id="posEditInv" style="flex:1;"></select>
             <button class="btn" onclick="loadInvoiceForEdit()">Load Bill</button>
           </div>
-          <input id="posCustSearch" placeholder="Search customer name or mobile..." oninput="filterPosCustomers()" style="width:100%; margin-bottom:6px;" />
-          <select id="posCustomer" style="width:100%; margin-bottom:10px;"></select>
+          <label style="display:flex; align-items:center; gap:6px; font-size:0.84rem; font-weight:700; color:#1E3A8A; margin-bottom:6px; cursor:pointer;">
+            <input type="checkbox" id="posWalkinChk" onchange="togglePosWalkinMode()" />
+            <span>Fast Bill: Manual Customer (Don't save to DB)</span>
+          </label>
+          <input id="posManualCustName" placeholder="Type customer name (e.g. Walk-in / Ramesh)..." style="display:none; width:100%; margin-bottom:10px;" />
+          <div id="posDbCustWrap">
+            <input id="posCustSearch" placeholder="Search customer name or mobile..." oninput="filterPosCustomers()" style="width:100%; margin-bottom:6px;" />
+            <select id="posCustomer" style="width:100%; margin-bottom:10px;"></select>
+          </div>
           <label style="font-size:0.8rem; font-weight:700; color:#475569; display:block; margin-bottom:4px;">Bill Discount (Rs.)</label>
           <input id="posBillDisc" type="number" min="0" value="0" placeholder="Bill Discount Rs." style="width:100%; margin-bottom:10px;" oninput="renderCart()" />
           <div class="total-box" id="posGrandTotal">Grand Total: Rs. 0.00</div>
@@ -401,7 +420,21 @@
           <strong>Products &amp; Stock</strong>
           <div class="row" style="gap:8px;">
             <input id="invSearch" placeholder="🔍 Search product, barcode, category, colour..." oninput="renderVariantsTable()" style="min-width:240px;" />
+            <button class="btn btn-sm" onclick="window.open('/api/variants/export-catalog','_blank')">Export Catalog (CSV)</button>
+            <button class="btn btn-sm" onclick="toggleCatalogImportBox()">Import Catalog</button>
             <button class="btn btn-sm" onclick="openExportModal('tblVariants', 'Products and Stock', [7])">Export (CSV/Excel)</button>
+          </div>
+        </div>
+        <div id="boxCatalogImport" style="display:none; margin-bottom:12px; padding:12px; border-radius:10px; background:#F8FAFC; border:1px solid #CBD5E1;">
+          <div class="row" style="gap:8px; align-items:center;">
+            <input type="file" id="invCatalogFile" accept=".csv,text/csv" style="flex:1; min-width:180px;" />
+            <select id="invCatalogMode" style="min-width:220px;">
+              <option value="append">Append (Insert New Only)</option>
+              <option value="deduplicate">Deduplicate &amp; Insert / Update</option>
+              <option value="full_load">Full Load (Replace &amp; Load)</option>
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" onclick="importProductCatalog()">Run Import</button>
+            <button type="button" class="btn btn-sm" onclick="toggleCatalogImportBox(false)">Cancel</button>
           </div>
         </div>
         <table>
@@ -1228,12 +1261,41 @@ function filterPosCustomers() {
     .map(c => `<option value="${c.id}">${c.name} (${c.phone})</option>`).join('');
 }
 
+function togglePosWalkinMode() {
+  const isManual = document.getElementById('posWalkinChk')?.checked;
+  const manEl = document.getElementById('posManualCustName');
+  const dbWrap = document.getElementById('posDbCustWrap');
+  if (manEl) manEl.style.display = isManual ? 'block' : 'none';
+  if (dbWrap) dbWrap.style.display = isManual ? 'none' : 'block';
+  if (isManual && manEl) manEl.focus();
+}
+
+function addManualCartItem() {
+  const nameEl = document.getElementById('posManualName');
+  const qtyEl = document.getElementById('posManualQty');
+  const rateEl = document.getElementById('posManualRate');
+  const gstEl = document.getElementById('posManualGst');
+  const itemName = (nameEl?.value || '').trim();
+  const qty = Math.max(1, parseInt(qtyEl?.value || '1', 10));
+  const rate = parseFloat(rateEl?.value || '0');
+  const gst = parseFloat(gstEl?.value || '0');
+  if (!itemName) { showToast('Enter manual product name.', 'error'); nameEl?.focus(); return; }
+  if (isNaN(rate) || rate < 0) { showToast('Enter a valid rate.', 'error'); rateEl?.focus(); return; }
+  cart.push({ variant_id: null, name: itemName, rate, cost: 0, disc: 0, gst, qty });
+  if (nameEl) nameEl.value = '';
+  if (qtyEl) qtyEl.value = '1';
+  if (rateEl) rateEl.value = '';
+  renderCart();
+  nameEl?.focus();
+}
+
 function clearCart() {
   cart = []; editingInvoiceId = null;
   document.getElementById('posBillDisc').value = '0';
   document.getElementById('payCash').value = '0';
   document.getElementById('payUpi').value = '0';
   document.getElementById('payCard').value = '0';
+  if (document.getElementById('posManualCustName')) document.getElementById('posManualCustName').value = '';
   document.getElementById('btnCheckout').textContent = 'Complete Bill & Save';
   renderCart();
 }
@@ -1264,9 +1326,20 @@ async function loadInvoiceForEdit() {
 }
 
 function _buildPosPayload() {
+  const isManualCust = Boolean(document.getElementById('posWalkinChk')?.checked) || !document.getElementById('posCustomer').value;
+  const manualName = (document.getElementById('posManualCustName')?.value || '').trim() || 'Walk-in Customer';
   return {
-    customer_id: parseInt(document.getElementById('posCustomer').value, 10),
-    lines: cart.map(c => ({ variant_id: c.variant_id, quantity: c.qty, item_discount: c.disc || 0, unit_price: c.rate })),
+    customer_id: isManualCust ? null : parseInt(document.getElementById('posCustomer').value, 10),
+    manual_customer_name: isManualCust ? manualName : null,
+    lines: cart.map(c => ({
+      variant_id: c.variant_id || null,
+      description: c.variant_id ? '' : c.name,
+      unit_type: 'PCS',
+      gst_rate: c.gst || 0,
+      quantity: c.qty,
+      item_discount: c.disc || 0,
+      unit_price: c.rate,
+    })),
     bill_discount: parseFloat(document.getElementById('posBillDisc').value || '0'),
     paid_cash: parseFloat(document.getElementById('payCash').value || '0'),
     paid_upi: parseFloat(document.getElementById('payUpi').value || '0'),
@@ -1715,6 +1788,34 @@ async function deleteVariant(id) {
     await api(`/api/variants/${id}`, { method: 'DELETE' });
     await refreshAll();
     showToast(`Deleted "${v ? v.name : label}".`);
+  } catch (e) {
+    showToast(e?.message || String(e), 'error');
+  }
+}
+
+function toggleCatalogImportBox(forceState) {
+  const box = document.getElementById('boxCatalogImport');
+  if (!box) return;
+  const show = typeof forceState === 'boolean' ? forceState : box.style.display === 'none';
+  box.style.display = show ? 'block' : 'none';
+}
+
+async function importProductCatalog() {
+  const fileEl = document.getElementById('invCatalogFile');
+  const mode = document.getElementById('invCatalogMode')?.value || 'append';
+  const file = fileEl?.files?.[0];
+  if (!file) { showToast('Please select a CSV catalog file.', 'error'); return; }
+  if (mode === 'full_load' && !confirm('Full Load will replace all unused products in inventory with this CSV. Continue?')) return;
+  try {
+    const csvText = await file.text();
+    const res = await api('/api/variants/import-catalog', {
+      method: 'POST',
+      body: JSON.stringify({ csv_text: csvText, mode }),
+    });
+    if (fileEl) fileEl.value = '';
+    toggleCatalogImportBox(false);
+    await refreshAll();
+    showToast(`Catalog Import (${res.mode}): Inserted ${res.inserted}, Updated ${res.updated}, Skipped ${res.skipped}, Deleted ${res.deleted}`);
   } catch (e) {
     showToast(e?.message || String(e), 'error');
   }

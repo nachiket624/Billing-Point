@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDialog,
+    QDoubleSpinBox,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -24,9 +25,11 @@ from PySide6.QtWidgets import (
 )
 
 from app.services.barcode_pdf_service import (
+    BARCODE_LABEL_PRESETS,
     BarcodeLabelItem,
     export_barcode_sheet_pdf,
     render_barcode_sheet,
+    resolve_barcode_page_size,
 )
 
 
@@ -43,7 +46,7 @@ class BarcodeSheetDialog(QDialog):
         parent=None,
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle("Generate Barcode Sticker Sheet (A4 PDF)")
+        self.setWindowTitle("Generate Barcode Sticker Sheet (PDF)")
         self.resize(900, 520)
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setStyleSheet(
@@ -127,17 +130,55 @@ class BarcodeSheetDialog(QDialog):
         layout.addWidget(self.table)
 
         controls = QHBoxLayout()
-        controls.addWidget(QLabel("Layout:"))
-        self.cmb_cols = QComboBox(self)
-        self.cmb_cols.addItems(
+        controls.addWidget(QLabel("Page Size:"))
+        self.cmb_page_size = QComboBox(self)
+        self.cmb_page_size.addItems(
             [
-                "3 Columns (24/page - Large Barcode)",
-                "4 Columns (32/page)",
-                "2 Columns (16/page - Extra Wide)",
+                "A4",
+                "A3",
+                "A2",
+                "A1",
+                "A0",
+                "A5",
+                "A6",
+                "Letter",
+                "Thermal Label (50x25mm)",
+                "Thermal Label (80x40mm)",
             ]
         )
+        controls.addWidget(self.cmb_page_size)
+
+        controls.addWidget(QLabel("Layout:"))
+        self.cmb_cols = QComboBox(self)
+        self.cmb_page_size.currentTextChanged.connect(self._on_page_size_changed)
         controls.addWidget(self.cmb_cols)
         controls.addStretch()
+
+        size_row = QHBoxLayout()
+        size_row.addWidget(QLabel("Barcode Size:"))
+        self.cmb_label_size = QComboBox(self)
+        self.cmb_label_size.addItems(list(BARCODE_LABEL_PRESETS.keys()) + ["Custom Size (mm)"])
+        size_row.addWidget(self.cmb_label_size)
+
+        size_row.addWidget(QLabel("Width (mm):"))
+        self.spn_label_w = QDoubleSpinBox(self)
+        self.spn_label_w.setRange(15.0, 200.0)
+        self.spn_label_w.setDecimals(1)
+        self.spn_label_w.setValue(50.0)
+        self.spn_label_w.setEnabled(False)
+        size_row.addWidget(self.spn_label_w)
+
+        size_row.addWidget(QLabel("Height (mm):"))
+        self.spn_label_h = QDoubleSpinBox(self)
+        self.spn_label_h.setRange(12.0, 150.0)
+        self.spn_label_h.setDecimals(1)
+        self.spn_label_h.setValue(25.0)
+        self.spn_label_h.setEnabled(False)
+        size_row.addWidget(self.spn_label_h)
+        size_row.addStretch()
+
+        self.cmb_label_size.currentTextChanged.connect(self._on_label_size_changed)
+        self._on_page_size_changed(self.cmb_page_size.currentText())
 
         self.btn_preview = QPushButton("Preview Barcode PDF", self)
         self.btn_save_pdf = QPushButton("Generate & Save PDF", self)
@@ -150,6 +191,7 @@ class BarcodeSheetDialog(QDialog):
         controls.addWidget(self.btn_preview)
         controls.addWidget(self.btn_save_pdf)
         controls.addWidget(self.btn_close)
+        layout.addLayout(size_row)
         layout.addLayout(controls)
 
     def _centered_checkbox(self, checked: bool) -> tuple[QWidget, QCheckBox]:
@@ -162,13 +204,86 @@ class BarcodeSheetDialog(QDialog):
         hl.addWidget(cb)
         return container, cb
 
+    def _on_page_size_changed(self, page_size: str) -> None:
+        _, default_cols, default_rows = resolve_barcode_page_size(page_size)
+        key = (page_size or "A4").lower()
+        self.cmb_cols.blockSignals(True)
+        self.cmb_cols.clear()
+        if "thermal" in key or "50x25" in key or "80x40" in key:
+            self.cmb_cols.addItems(["1 Column (1/label - Thermal)"])
+        elif "a0" in key:
+            self.cmb_cols.addItems(
+                [
+                    f"8 Columns ({8 * default_rows}/page - Standard)",
+                    f"6 Columns ({6 * default_rows}/page - Large)",
+                    f"10 Columns ({10 * default_rows}/page - Compact)",
+                ]
+            )
+        elif "a1" in key:
+            self.cmb_cols.addItems(
+                [
+                    f"6 Columns ({6 * default_rows}/page - Standard)",
+                    f"5 Columns ({5 * default_rows}/page - Large)",
+                    f"8 Columns ({8 * default_rows}/page - Compact)",
+                ]
+            )
+        elif "a2" in key:
+            self.cmb_cols.addItems(
+                [
+                    f"5 Columns ({5 * default_rows}/page - Standard)",
+                    f"4 Columns ({4 * default_rows}/page - Large)",
+                    f"6 Columns ({6 * default_rows}/page - Compact)",
+                ]
+            )
+        elif "a3" in key:
+            self.cmb_cols.addItems(
+                [
+                    f"4 Columns ({4 * default_rows}/page - Standard)",
+                    f"3 Columns ({3 * default_rows}/page - Large)",
+                    f"5 Columns ({5 * default_rows}/page - Compact)",
+                ]
+            )
+        elif "a5" in key or "a6" in key:
+            self.cmb_cols.addItems(
+                [
+                    f"2 Columns ({2 * default_rows}/page - Standard)",
+                    f"1 Column ({default_rows}/page - Extra Wide)",
+                    f"3 Columns ({3 * default_rows}/page - Compact)",
+                ]
+            )
+        else:
+            self.cmb_cols.addItems(
+                [
+                    "3 Columns (24/page - Large Barcode)",
+                    "4 Columns (32/page)",
+                    "2 Columns (16/page - Extra Wide)",
+                ]
+            )
+        prefix = str(default_cols)
+        for idx in range(self.cmb_cols.count()):
+            if self.cmb_cols.itemText(idx).startswith(prefix):
+                self.cmb_cols.setCurrentIndex(idx)
+                break
+        self.cmb_cols.blockSignals(False)
+
+    def _on_label_size_changed(self, preset_name: str) -> None:
+        dims = BARCODE_LABEL_PRESETS.get(preset_name)
+        is_custom = preset_name == "Custom Size (mm)"
+        self.spn_label_w.setEnabled(is_custom)
+        self.spn_label_h.setEnabled(is_custom)
+        if dims is not None:
+            self.spn_label_w.setValue(dims[0])
+            self.spn_label_h.setValue(dims[1])
+
+    def _selected_label_dims(self) -> tuple[float | None, float | None]:
+        preset = self.cmb_label_size.currentText()
+        if preset == "Auto (Fit Page & Columns)":
+            return None, None
+        return float(self.spn_label_w.value()), float(self.spn_label_h.value())
+
     def _selected_columns(self) -> int:
-        text = self.cmb_cols.currentText()
-        if text.startswith("2"):
-            return 2
-        if text.startswith("4"):
-            return 4
-        return 3
+        text = self.cmb_cols.currentText().split(" ", 1)[0]
+        return int(text) if text.isdigit() else 3
 
     def _build_items(self) -> list[BarcodeLabelItem]:
         result: list[BarcodeLabelItem] = []
@@ -193,15 +308,25 @@ class BarcodeSheetDialog(QDialog):
         return result
 
     def on_preview_pdf(self) -> None:
+        page_size_name = self.cmb_page_size.currentText()
+        q_size, _, default_rows = resolve_barcode_page_size(page_size_name)
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
-        printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+        printer.setPageSize(q_size)
         items = self._build_items()
         cols = self._selected_columns()
+        lw, lh = self._selected_label_dims()
 
         preview = QPrintPreviewDialog(printer, self)
-        preview.setWindowTitle("Barcode Sticker Sheet Preview (A4)")
+        preview.setWindowTitle(f"Barcode Sticker Sheet Preview ({page_size_name})")
         preview.paintRequested.connect(
-            lambda p: render_barcode_sheet(p, items, columns=cols)
+            lambda p: render_barcode_sheet(
+                p,
+                items,
+                columns=cols,
+                rows_per_page=default_rows,
+                label_width_mm=lw,
+                label_height_mm=lh,
+            )
         )
         preview.exec()
 
@@ -214,8 +339,14 @@ class BarcodeSheetDialog(QDialog):
         )
         if not path:
             return
+        lw, lh = self._selected_label_dims()
         export_barcode_sheet_pdf(
-            path, self._build_items(), columns=self._selected_columns()
+            path,
+            self._build_items(),
+            columns=self._selected_columns(),
+            page_size=self.cmb_page_size.currentText(),
+            label_width_mm=lw,
+            label_height_mm=lh,
         )
         QMessageBox.information(
             self, "PDF Generated", f"Barcode sticker sheet saved to:\n{path}"

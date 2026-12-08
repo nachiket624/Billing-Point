@@ -411,40 +411,64 @@
             <property name="spacing"><number>12</number></property>
             <item>
              <widget class="QFrame" name="cardPosSearch">
-              <layout class="QHBoxLayout" name="horizontalLayout_posSearch">
+              <layout class="QVBoxLayout" name="verticalLayout_posSearchCard">
+               <property name="spacing"><number>8</number></property>
                <property name="leftMargin"><number>14</number></property>
                <property name="topMargin"><number>12</number></property>
                <property name="rightMargin"><number>14</number></property>
                <property name="bottomMargin"><number>12</number></property>
                <item>
-                <widget class="QLineEdit" name="txtPosSearch">
-                 <property name="placeholderText"><string>Scan barcode or search item name / SKU...</string></property>
-                </widget>
+                <layout class="QHBoxLayout" name="horizontalLayout_posSearch">
+                 <property name="leftMargin"><number>0</number></property>
+                 <property name="topMargin"><number>0</number></property>
+                 <property name="rightMargin"><number>0</number></property>
+                 <property name="bottomMargin"><number>0</number></property>
+                 <item>
+                  <widget class="QLineEdit" name="txtPosSearch">
+                   <property name="placeholderText"><string>Scan barcode or search item name / SKU...</string></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QDoubleSpinBox" name="spnPosQty">
+                   <property name="prefix"><string>Qty: </string></property>
+                   <property name="decimals"><number>0</number></property>
+                   <property name="minimum"><double>1.00</double></property>
+                   <property name="maximum"><double>9999.00</double></property>
+                   <property name="value"><double>1.00</double></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QDoubleSpinBox" name="spnPosItemDisc">
+                   <property name="prefix"><string>Disc Rs. </string></property>
+                   <property name="maximum"><double>99999.00</double></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="btnPosAddItem">
+                   <property name="text"><string>+ Add</string></property>
+                  </widget>
+                 </item>
+                 <item>
+                  <widget class="QPushButton" name="btnPosRemoveItem">
+                   <property name="text"><string>Remove</string></property>
+                  </widget>
+                 </item>
+                </layout>
                </item>
                <item>
-                <widget class="QDoubleSpinBox" name="spnPosQty">
-                 <property name="prefix"><string>Qty: </string></property>
-                 <property name="decimals"><number>0</number></property>
-                 <property name="minimum"><double>1.00</double></property>
-                 <property name="maximum"><double>9999.00</double></property>
-                 <property name="value"><double>1.00</double></property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QDoubleSpinBox" name="spnPosItemDisc">
-                 <property name="prefix"><string>Disc Rs. </string></property>
-                 <property name="maximum"><double>99999.00</double></property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QPushButton" name="btnPosAddItem">
-                 <property name="text"><string>+ Add</string></property>
-                </widget>
-               </item>
-               <item>
-                <widget class="QPushButton" name="btnPosRemoveItem">
-                 <property name="text"><string>Remove</string></property>
-                </widget>
+                <layout class="QHBoxLayout" name="horizontalLayout_posManualItem">
+                 <item><widget class="QLineEdit" name="txtPosManualItem"><property name="placeholderText"><string>Quick manual item (no DB)...</string></property></widget></item>
+                 <item><widget class="QDoubleSpinBox" name="spnPosManualRate"><property name="prefix"><string>Rate Rs. </string></property><property name="maximum"><double>999999.00</double></property></widget></item>
+                 <item>
+                  <widget class="QComboBox" name="cmbPosManualGst">
+                   <item><property name="text"><string>GST: 0%</string></property></item>
+                   <item><property name="text"><string>GST: 5%</string></property></item>
+                   <item><property name="text"><string>GST: 12%</string></property></item>
+                   <item><property name="text"><string>GST: 18%</string></property></item>
+                  </widget>
+                 </item>
+                 <item><widget class="QPushButton" name="btnPosAddManual"><property name="text"><string>+ Manual Item</string></property></widget></item>
+                </layout>
                </item>
               </layout>
              </widget>
@@ -504,6 +528,16 @@
                 <item><widget class="QComboBox" name="cmbPosEditInvoice"/></item>
                 <item><widget class="QPushButton" name="btnPosLoadEdit"><property name="text"><string>Load Bill</string></property></widget></item>
                </layout>
+              </widget>
+             </item>
+             <item>
+              <widget class="QCheckBox" name="chkPosManualCust">
+               <property name="text"><string>Fast Bill: Manual Customer (Don't save to DB)</string></property>
+              </widget>
+             </item>
+             <item>
+              <widget class="QLineEdit" name="txtPosManualCust">
+               <property name="placeholderText"><string>Type customer name (Walk-in)...</string></property>
               </widget>
              </item>
              <item>
@@ -688,6 +722,8 @@
            <item row="3" column="0" colspan="5">
             <layout class="QHBoxLayout" name="horizontalLayout_invExport">
              <item><spacer name="horizontalSpacer_invExport"><property name="orientation"><enum>Qt::Horizontal</enum></property><property name="sizeHint" stdset="0"><size><width>40</width><height>20</height></size></property></spacer></item>
+             <item><widget class="QPushButton" name="btnExportCatalog"><property name="text"><string>Export Catalog (CSV)</string></property></widget></item>
+             <item><widget class="QPushButton" name="btnImportCatalog"><property name="text"><string>Import Catalog (CSV)</string></property></widget></item>
              <item><widget class="QPushButton" name="btnPrintLabel"><property name="text"><string>Generate Barcode PDF</string></property></widget></item>
              <item><widget class="QPushButton" name="btnExportBarcodes"><property name="text"><string>Export Barcodes (Excel)</string></property></widget></item>
             </layout>

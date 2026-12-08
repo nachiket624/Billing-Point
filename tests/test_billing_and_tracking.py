@@ -1030,6 +1030,152 @@ def test_100_customers_end_to_end_workflow(db_session):
     assert updated_v.product.gst_rate == Decimal("12.00")
 
 
+def test_barcode_pdf_multiple_page_sizes(tmp_path):
+    from PySide6.QtWidgets import QApplication
+    from app.services.barcode_pdf_service import (
+        BarcodeLabelItem,
+        export_barcode_sheet_pdf,
+    )
+    from app.ui.barcode_dialog import BarcodeSheetDialog
+
+    app = QApplication.instance() or QApplication([])
+    item = BarcodeLabelItem(
+        manufacturer="Billing Point",
+        product_name="Banarasi Saree",
+        variant_info="Free/Red",
+        sku="SAR-01",
+        barcode="8901000001",
+        mrp=2500.0,
+        copies=2,
+    )
+    dlg = BarcodeSheetDialog([item])
+    assert dlg.cmb_page_size.count() == 10
+    dlg.cmb_page_size.setCurrentText("A0")
+    assert dlg.cmb_cols.currentText().startswith("8 Columns")
+    dlg.cmb_label_size.setCurrentText("Standard Retail (50 x 25 mm)")
+    assert dlg._selected_label_dims() == (50.0, 25.0)
+    dlg.cmb_label_size.setCurrentText("Custom Size (mm)")
+    dlg.spn_label_w.setValue(60.0)
+    dlg.spn_label_h.setValue(30.0)
+    assert dlg._selected_label_dims() == (60.0, 30.0)
+
+    for idx, ps in enumerate(
+        [
+            "A0",
+            "A1",
+            "A2",
+            "A3",
+            "A4",
+            "A5",
+            "A6",
+            "Letter",
+            "Thermal Label (50x25mm)",
+            "Thermal Label (80x40mm)",
+        ]
+    ):
+        pdf_out = tmp_path / f"barcodes_{idx}.pdf"
+        export_barcode_sheet_pdf(str(pdf_out), [item], page_size=ps)
+        assert pdf_out.exists() and pdf_out.stat().st_size > 500
+
+    custom_pdf = tmp_path / "barcodes_custom_60x30.pdf"
+    export_barcode_sheet_pdf(
+        str(custom_pdf),
+        [item],
+        page_size="A4",
+        label_width_mm=60.0,
+        label_height_mm=30.0,
+    )
+    assert custom_pdf.exists() and custom_pdf.stat().st_size > 500
+
+
+def test_fast_billing_manual_customer_and_manual_items_without_db_entries(db_session):
+    from app.services.receipt_service import format_html_invoice, format_thermal_receipt
+
+    svc = BillingService(db_session, actor="fast-cashier")
+    assert len(svc.search_variants("")) == 0
+
+    inv = svc.create_pos_invoice(
+        customer_id=None,
+        manual_customer_name="Ramesh Walkin",
+        lines=[
+            PosLineInput(
+                variant_id=None,
+                description="Handloom Saree",
+                quantity=Decimal("2.00"),
+                unit_price=Decimal("500.00"),
+                gst_rate=Decimal("5.00"),
+            )
+        ],
+        paid_cash=Decimal("1050.00"),
+    )
+    assert inv.grand_total == Decimal("1050.00")
+    assert inv.status == "PAID"
+    assert inv.display_customer_name == "Ramesh Walkin"
+    # No product variants created in inventory
+    assert len(svc.search_variants("")) == 0
+    # Only the single system Walk-in anchor row exists, not a row for Ramesh Walkin
+    assert all(c.name != "Ramesh Walkin" for c in svc.list_customers())
+    assert "Ramesh Walkin" in format_html_invoice(inv)
+    assert "Ramesh Walkin" in format_thermal_receipt(inv)
+    assert "Handloom Saree" in format_thermal_receipt(inv)
+
+
+def test_export_and_import_product_catalog_modes(db_session):
+    svc = BillingService(db_session, actor="catalog")
+    svc.create_product_with_variant(
+        name="Initial Saree",
+        category="Saree",
+        brand="Nalli",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("5.00"),
+        sku="CAT-01",
+        barcode="89090001",
+        size="Free",
+        colour="Red",
+        purchase_price=Decimal("1000.00"),
+        selling_price=Decimal("1500.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    exported = svc.export_product_catalog_csv()
+    assert "Initial Saree" in exported and "89090001" in exported
+
+    # 1. Append: skips existing barcode 89090001, inserts new 89090002
+    csv_append = (
+        "sku,name,category,brand,fabric,unit_type,gst_rate,barcode,size,colour,purchase_price,selling_price,stock_qty,min_stock_level\n"
+        "CAT-01,Initial Saree Changed,Saree,Nalli,,PCS,5.00,89090001,Free,Red,1000.00,1999.00,9.00,5.00\n"
+        "CAT-02,Cotton Kurta,Suit,Biba,,PCS,5.00,89090002,M,Blue,500.00,950.00,10.00,3.00\n"
+    )
+    res_app = svc.import_product_catalog_csv(csv_append, mode="append")
+    assert res_app["inserted"] == 1 and res_app["skipped"] == 1
+    assert len(svc.search_variants("")) == 2
+
+    # 2. Deduplicate: deduplicates duplicate rows in file & updates existing barcode 89090001
+    csv_dedup = (
+        "sku,name,category,brand,fabric,unit_type,gst_rate,barcode,size,colour,purchase_price,selling_price,stock_qty,min_stock_level\n"
+        "CAT-01,Initial Saree Old,Saree,Nalli,,PCS,5.00,89090001,Free,Red,1000.00,1600.00,6.00,5.00\n"
+        "CAT-01,Initial Saree Updated,Saree,Nalli,,PCS,5.00,89090001,Free,Red,1000.00,1800.00,8.00,5.00\n"
+        "CAT-03,Denim Jeans,Jeans,Levis,,PCS,12.00,89090003,32,Indigo,900.00,1700.00,7.00,4.00\n"
+    )
+    res_dedup = svc.import_product_catalog_csv(csv_dedup, mode="deduplicate")
+    assert res_dedup["deduped_in_file"] == 1
+    assert res_dedup["updated"] == 1 and res_dedup["inserted"] == 1
+    assert len(svc.search_variants("")) == 3
+
+    # 3. Full Load: deletes previous 3 unused variants and loads 1 fresh item
+    csv_full = (
+        "sku,name,category,brand,fabric,unit_type,gst_rate,barcode,size,colour,purchase_price,selling_price,stock_qty,min_stock_level\n"
+        "CAT-99,Fresh Catalog Item,Saree,Raymond,,PCS,5.00,89099999,Free,Gold,1200.00,2200.00,15.00,5.00\n"
+    )
+    res_full = svc.import_product_catalog_csv(csv_full, mode="full_load")
+    assert res_full["deleted"] == 3 and res_full["inserted"] == 1
+    final_vars = svc.search_variants("")
+    assert len(final_vars) == 1 and final_vars[0].barcode == "89099999"
+
+
+
+
+
 
 
 

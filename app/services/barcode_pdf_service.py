@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPageSize, QPainter, QPen
 from PySide6.QtPrintSupport import QPrinter
 
@@ -88,8 +88,10 @@ def render_barcode_sheet(
     *,
     columns: int = 3,
     rows_per_page: int = 8,
+    label_width_mm: float | None = None,
+    label_height_mm: float | None = None,
 ) -> None:
-    """Render an A4 sticker sheet where each sticker auto-expands for long text."""
+    """Render a barcode sticker sheet with auto-fit or explicit mm sticker dimensions."""
     expanded: list[BarcodeLabelItem] = []
     for item in items:
         for _ in range(max(1, item.copies)):
@@ -108,10 +110,22 @@ def render_barcode_sheet(
         gap_x = page_rect.width() * 0.015
         gap_y = page_rect.height() * 0.010
 
-        usable_w = page_rect.width() - 2 * margin_x - (columns - 1) * gap_x
-        usable_h = page_rect.height() - 2 * margin_y - (rows_per_page - 1) * gap_y
-        cell_w = usable_w / columns
-        base_cell_h = usable_h / rows_per_page
+        if label_width_mm and label_width_mm > 0:
+            px_w = float(label_width_mm) * (printer.logicalDpiX() / 25.4)
+            avail_w = max(px_w, page_rect.width() - 2 * margin_x)
+            cell_w = min(px_w, avail_w)
+            columns = max(1, int((avail_w + gap_x) // (cell_w + gap_x)))
+        else:
+            usable_w = page_rect.width() - 2 * margin_x - (columns - 1) * gap_x
+            cell_w = usable_w / columns
+
+        if label_height_mm and label_height_mm > 0:
+            px_h = float(label_height_mm) * (printer.logicalDpiY() / 25.4)
+            avail_h = max(px_h, page_rect.height() - 2 * margin_y)
+            base_cell_h = min(px_h, avail_h)
+        else:
+            usable_h = page_rect.height() - 2 * margin_y - (rows_per_page - 1) * gap_y
+            base_cell_h = usable_h / rows_per_page
         pad = cell_w * 0.04
 
         font_hdr = QFont("Segoe UI", 7, QFont.Weight.Bold)
@@ -250,16 +264,70 @@ def render_barcode_sheet(
         painter.end()
 
 
+BARCODE_LABEL_PRESETS: dict[str, tuple[float, float] | None] = {
+    "Auto (Fit Page & Columns)": None,
+    "Small Sticker (38 x 25 mm)": (38.0, 25.0),
+    "Standard Retail (50 x 25 mm)": (50.0, 25.0),
+    "Medium Tag (50 x 38 mm)": (50.0, 38.0),
+    "Large Apparel Tag (65 x 35 mm)": (65.0, 35.0),
+    "Wide Roll (80 x 40 mm)": (80.0, 40.0),
+}
+
+
+def resolve_barcode_page_size(page_size: str = "A4") -> tuple[QPageSize, int, int]:
+    """Return (QPageSize, default_columns, default_rows_per_page) for a named page size."""
+    key = (page_size or "A4").strip().lower()
+    if "a0" in key:
+        return QPageSize(QPageSize.PageSizeId.A0), 8, 18
+    if "a1" in key:
+        return QPageSize(QPageSize.PageSizeId.A1), 6, 14
+    if "a2" in key:
+        return QPageSize(QPageSize.PageSizeId.A2), 5, 11
+    if "a3" in key:
+        return QPageSize(QPageSize.PageSizeId.A3), 4, 10
+    if "a5" in key:
+        return QPageSize(QPageSize.PageSizeId.A5), 2, 6
+    if "a6" in key:
+        return QPageSize(QPageSize.PageSizeId.A6), 2, 4
+    if "letter" in key:
+        return QPageSize(QPageSize.PageSizeId.Letter), 3, 8
+    if "50x25" in key:
+        return (
+            QPageSize(QSizeF(50.0, 25.0), QPageSize.Unit.Millimeter, "Label 50x25mm"),
+            1,
+            1,
+        )
+    if "80x40" in key or "thermal" in key:
+        return (
+            QPageSize(QSizeF(80.0, 40.0), QPageSize.Unit.Millimeter, "Thermal 80x40mm"),
+            1,
+            1,
+        )
+    return QPageSize(QPageSize.PageSizeId.A4), 3, 8
+
+
 def export_barcode_sheet_pdf(
     pdf_path: str,
     items: list[BarcodeLabelItem],
     *,
     columns: int = 3,
-    rows_per_page: int = 8,
+    rows_per_page: int | None = None,
+    page_size: str = "A4",
+    label_width_mm: float | None = None,
+    label_height_mm: float | None = None,
 ) -> None:
-    """Write the A4 barcode sticker sheet directly to `pdf_path`."""
+    """Write the barcode sticker sheet directly to `pdf_path` using the chosen page & label size."""
+    q_size, _, default_rows = resolve_barcode_page_size(page_size)
+    effective_rows = rows_per_page if rows_per_page is not None else default_rows
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)
-    printer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    printer.setPageSize(q_size)
     printer.setOutputFileName(pdf_path)
-    render_barcode_sheet(printer, items, columns=columns, rows_per_page=rows_per_page)
+    render_barcode_sheet(
+        printer,
+        items,
+        columns=columns,
+        rows_per_page=max(1, effective_rows),
+        label_width_mm=label_width_mm,
+        label_height_mm=label_height_mm,
+    )

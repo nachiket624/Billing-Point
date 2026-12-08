@@ -179,6 +179,14 @@ def init_db(target_engine: Engine | None = None) -> None:
                         "ALTER TABLE customers ADD COLUMN reminder_note VARCHAR(255) NULL"
                     )
                 )
+            if "invoices" in inspector.get_table_names():
+                inv_cols = {col["name"] for col in inspector.get_columns("invoices")}
+                if "manual_customer_name" not in inv_cols:
+                    conn.execute(
+                        text(
+                            "ALTER TABLE invoices ADD COLUMN manual_customer_name VARCHAR(120) NULL"
+                        )
+                    )
 
     from app.services.auth_service import ensure_default_admin
 

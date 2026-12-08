@@ -39,12 +39,15 @@ def _q(value: Decimal | float | int) -> Decimal:
 
 @dataclass(frozen=True)
 class PosLineInput:
-    """Line item payload for POS billing."""
+    """Line item payload for POS billing (DB variant or manual quick-bill item)."""
 
-    variant_id: int
-    quantity: Decimal
+    variant_id: int | None = None
+    quantity: Decimal = Decimal("1.00")
     item_discount: Decimal = Decimal("0.00")
     unit_price: Decimal | None = None
+    description: str = ""
+    unit_type: str = "PCS"
+    gst_rate: Decimal = Decimal("0.00")
 
 
 @dataclass(frozen=True)
@@ -79,17 +82,34 @@ def calculate_pos_totals(
     normalized_items: list[dict[str, object]] = []
 
     for entry in lines:
-        if len(entry) == 4:
+        manual_meta: dict[str, object] | None = None
+        if len(entry) == 5:
+            variant, raw_qty, raw_disc, custom_price, manual_meta = entry  # type: ignore[misc]
+        elif len(entry) == 4:
             variant, raw_qty, raw_disc, custom_price = entry
         else:
             variant, raw_qty, raw_disc = entry
             custom_price = None
         qty = _q(raw_qty)
-        price = _q(custom_price if custom_price is not None else variant.selling_price)
+        if variant is not None:
+            price = _q(custom_price if custom_price is not None else variant.selling_price)
+            gst_rate = _q(variant.product.gst_rate) if gst_enabled else Decimal("0.00")
+            desc_text = f"{variant.product.name} ({variant.size}/{variant.colour})"
+            u_type = variant.product.unit_type
+            c_price = _q(variant.purchase_price)
+            v_id = variant.id
+        else:
+            meta = manual_meta or {}
+            price = _q(custom_price if custom_price is not None else Decimal("0.00"))
+            raw_gst = Decimal(str(meta.get("gst_rate", "0.00")))
+            gst_rate = _q(raw_gst) if gst_enabled else Decimal("0.00")
+            desc_text = str(meta.get("description") or "Quick Item").strip()
+            u_type = str(meta.get("unit_type") or "PCS").strip()
+            c_price = Decimal("0.00")
+            v_id = None
         disc = _q(raw_disc)
         gross = _q(qty * price)
         taxable = max(Decimal("0.00"), _q(gross - disc))
-        gst_rate = _q(variant.product.gst_rate) if gst_enabled else Decimal("0.00")
         gst_amt = _q(taxable * gst_rate / Decimal("100")) if gst_enabled else Decimal("0.00")
         line_total = _q(taxable + gst_amt)
 
@@ -98,17 +118,15 @@ def calculate_pos_totals(
         gst_total += gst_amt
         normalized_items.append(
             {
-                "variant_id": variant.id,
-                "description": (
-                    f"{variant.product.name} ({variant.size}/{variant.colour})"
-                ),
-                "unit_type": variant.product.unit_type,
+                "variant_id": v_id,
+                "description": desc_text,
+                "unit_type": u_type,
                 "quantity": qty,
                 "unit_price": price,
                 "discount_amount": disc,
                 "gst_rate": gst_rate,
                 "gst_amount": gst_amt,
-                "cost_price": _q(variant.purchase_price),
+                "cost_price": c_price,
                 "line_total": line_total,
             }
         )
@@ -849,6 +867,201 @@ class BillingService:
         )
         return prev
 
+    def export_product_catalog_csv(self) -> str:
+        """Export all products and variants as a UTF-8 CSV catalog."""
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "sku",
+                "name",
+                "category",
+                "brand",
+                "fabric",
+                "unit_type",
+                "gst_rate",
+                "barcode",
+                "size",
+                "colour",
+                "purchase_price",
+                "selling_price",
+                "stock_qty",
+                "min_stock_level",
+            ]
+        )
+        for v in self.search_variants(""):
+            p = v.product
+            writer.writerow(
+                [
+                    p.sku if p else "",
+                    p.name if p else "",
+                    p.category if p else "General",
+                    (p.brand or "") if p else "",
+                    (p.fabric or "") if p else "",
+                    p.unit_type if p else "PCS",
+                    f"{(p.gst_rate if p else Decimal('5.00')):.2f}",
+                    v.barcode,
+                    v.size,
+                    v.colour,
+                    f"{v.purchase_price:.2f}",
+                    f"{v.selling_price:.2f}",
+                    f"{v.stock_qty:.2f}",
+                    f"{v.min_stock_level:.2f}",
+                ]
+            )
+        return buf.getvalue()
+
+    def import_product_catalog_csv(
+        self, csv_text: str, *, mode: str = "append"
+    ) -> dict[str, Any]:
+        """Import product catalog CSV using 'append', 'deduplicate', or 'full_load' mode."""
+        norm_mode = (mode or "append").strip().lower()
+        if norm_mode not in {"append", "deduplicate", "full_load"}:
+            raise ValueError(
+                f"Invalid import mode '{mode}'. Use append, deduplicate, or full_load."
+            )
+        cleaned = csv_text.lstrip("\ufeff").strip()
+        if not cleaned:
+            raise ValueError("CSV file is empty.")
+        reader = csv.DictReader(io.StringIO(cleaned))
+        if not reader.fieldnames:
+            raise ValueError("CSV header row is missing.")
+
+        def _dec(val: str, default: str = "0.00") -> Decimal:
+            try:
+                return _q(Decimal(val.replace(",", "").strip() or default))
+            except Exception:
+                return _q(Decimal(default))
+
+        parsed_rows: list[dict[str, Any]] = []
+        errors: list[str] = []
+        skipped = 0
+        for row_num, raw_row in enumerate(reader, start=2):
+            norm = {
+                (k or "").strip().lower().replace(" ", "_"): (v or "").strip()
+                for k, v in raw_row.items()
+            }
+            name = norm.get("name") or norm.get("product_name") or ""
+            if not name:
+                skipped += 1
+                errors.append(f"Row {row_num}: missing product name")
+                continue
+            parsed_rows.append(
+                {
+                    "sku": norm.get("sku") or "",
+                    "name": name,
+                    "category": norm.get("category") or "General",
+                    "brand": norm.get("brand") or None,
+                    "fabric": norm.get("fabric") or None,
+                    "unit_type": (norm.get("unit_type") or norm.get("unit") or "PCS").upper(),
+                    "gst_rate": _dec(norm.get("gst_rate") or norm.get("gst") or "5.00", "5.00"),
+                    "barcode": norm.get("barcode") or "",
+                    "size": norm.get("size") or "Free",
+                    "colour": norm.get("colour") or norm.get("color") or "Default",
+                    "purchase_price": _dec(
+                        norm.get("purchase_price") or norm.get("cost_price") or norm.get("cost") or "0.00"
+                    ),
+                    "selling_price": _dec(
+                        norm.get("selling_price") or norm.get("mrp") or norm.get("price") or "0.00"
+                    ),
+                    "stock_qty": _dec(norm.get("stock_qty") or norm.get("stock") or "0.00"),
+                    "min_stock_level": _dec(norm.get("min_stock_level") or "5.00", "5.00"),
+                }
+            )
+
+        deduped_in_file = 0
+        if norm_mode in {"deduplicate", "full_load"}:
+            seen_map: dict[tuple[str, ...], dict[str, Any]] = {}
+            for row in parsed_rows:
+                key = (
+                    ("bc", row["barcode"].lower())
+                    if row["barcode"]
+                    else (
+                        "nsc",
+                        row["name"].lower(),
+                        row["size"].lower(),
+                        row["colour"].lower(),
+                    )
+                )
+                if key in seen_map:
+                    deduped_in_file += 1
+                seen_map[key] = row
+            parsed_rows = list(seen_map.values())
+
+        deleted = 0
+        skipped_locked = 0
+        if norm_mode == "full_load":
+            existing_all = self.search_variants("")
+            for existing_v in existing_all:
+                try:
+                    self.delete_variant(existing_v.id)
+                    deleted += 1
+                except ValueError:
+                    skipped_locked += 1
+
+        existing_by_bc = {
+            v.barcode.lower(): v for v in self.search_variants("") if v.barcode
+        }
+        inserted = 0
+        updated = 0
+
+        for row in parsed_rows:
+            bc_key = row["barcode"].lower() if row["barcode"] else ""
+            if bc_key and bc_key in existing_by_bc:
+                if norm_mode == "append":
+                    skipped += 1
+                    continue
+                target_v = existing_by_bc[bc_key]
+                self.update_variant(
+                    target_v.id,
+                    sku=row["sku"],
+                    name=row["name"],
+                    category=row["category"],
+                    brand=row["brand"],
+                    fabric=row["fabric"],
+                    unit_type=row["unit_type"],
+                    gst_rate=row["gst_rate"],
+                    barcode=row["barcode"],
+                    size=row["size"],
+                    colour=row["colour"],
+                    purchase_price=row["purchase_price"],
+                    selling_price=row["selling_price"],
+                    stock_qty=row["stock_qty"],
+                )
+                target_v.min_stock_level = row["min_stock_level"]
+                updated += 1
+            else:
+                new_v = self.create_product_with_variant(
+                    sku=row["sku"],
+                    name=row["name"],
+                    category=row["category"],
+                    brand=row["brand"],
+                    fabric=row["fabric"],
+                    unit_type=row["unit_type"],
+                    gst_rate=row["gst_rate"],
+                    barcode=row["barcode"],
+                    size=row["size"],
+                    colour=row["colour"],
+                    purchase_price=row["purchase_price"],
+                    selling_price=row["selling_price"],
+                    stock_qty=row["stock_qty"],
+                    min_stock_level=row["min_stock_level"],
+                )
+                existing_by_bc[new_v.barcode.lower()] = new_v
+                inserted += 1
+
+        self.session.flush()
+        return {
+            "mode": norm_mode,
+            "inserted": inserted,
+            "updated": updated,
+            "skipped": skipped,
+            "deleted": deleted,
+            "deduped_in_file": deduped_in_file,
+            "skipped_locked": skipped_locked,
+            "errors": errors[:10],
+        }
+
     # --- POS Invoices ---
     def next_invoice_number(self) -> str:
         latest_id = self.session.scalar(
@@ -887,10 +1100,70 @@ class BillingService:
         )
         return self.session.scalar(stmt)
 
+    def get_or_create_walkin_customer(self) -> Customer:
+        """Return a shared Walk-in Customer anchor row for non-DB Fast Billing invoices."""
+        cust = self.session.scalar(
+            select(Customer).where(Customer.phone == "0000000000")
+        )
+        if not cust:
+            cust = Customer(
+                name="Walk-in Customer",
+                phone="0000000000",
+                udhaar_reminder_enabled=False,
+            )
+            self.session.add(cust)
+            self.session.flush()
+        return cust
+
+    def _resolve_pos_lines(
+        self, lines: list[PosLineInput]
+    ) -> list[tuple[Any, ...]]:
+        resolved: list[tuple[Any, ...]] = []
+        for line in lines:
+            qty = _q(line.quantity)
+            if qty <= 0:
+                raise ValueError("Quantity must be greater than zero")
+            if line.variant_id is not None:
+                variant = self.session.scalar(
+                    select(ProductVariant)
+                    .where(ProductVariant.id == line.variant_id)
+                    .options(selectinload(ProductVariant.product))
+                )
+                if not variant:
+                    raise ValueError(f"Variant {line.variant_id} not found")
+                if variant.stock_qty < qty:
+                    raise ValueError(
+                        f"Insufficient stock for {variant.product.name} ({variant.size}/{variant.colour}): "
+                        f"available {variant.stock_qty}, requested {qty}"
+                    )
+                resolved.append((variant, qty, line.item_discount, line.unit_price))
+            else:
+                desc = (line.description or "").strip()
+                if not desc:
+                    raise ValueError("Manual product name is required")
+                price = _q(line.unit_price if line.unit_price is not None else Decimal("0.00"))
+                if price < 0:
+                    raise ValueError("Product rate cannot be negative")
+                resolved.append(
+                    (
+                        None,
+                        qty,
+                        line.item_discount,
+                        price,
+                        {
+                            "description": desc,
+                            "unit_type": line.unit_type or "PCS",
+                            "gst_rate": _q(line.gst_rate),
+                        },
+                    )
+                )
+        return resolved
+
     def create_pos_invoice(
         self,
         *,
-        customer_id: int,
+        customer_id: int | None = None,
+        manual_customer_name: str | None = None,
         lines: list[PosLineInput],
         bill_discount: Decimal = Decimal("0.00"),
         paid_cash: Decimal = Decimal("0.00"),
@@ -904,28 +1177,15 @@ class BillingService:
         if not lines:
             raise ValueError("Cannot create an invoice with no items")
 
-        customer = self.session.get(Customer, customer_id)
-        if not customer:
-            raise ValueError(f"Customer {customer_id} not found")
+        is_walkin = customer_id is None
+        if is_walkin:
+            customer = self.get_or_create_walkin_customer()
+        else:
+            customer = self.session.get(Customer, customer_id)
+            if not customer:
+                raise ValueError(f"Customer {customer_id} not found")
 
-        resolved: list[tuple[ProductVariant, Decimal, Decimal]] = []
-        for line in lines:
-            variant = self.session.scalar(
-                select(ProductVariant)
-                .where(ProductVariant.id == line.variant_id)
-                .options(selectinload(ProductVariant.product))
-            )
-            if not variant:
-                raise ValueError(f"Variant {line.variant_id} not found")
-            qty = _q(line.quantity)
-            if qty <= 0:
-                raise ValueError("Quantity must be greater than zero")
-            if variant.stock_qty < qty:
-                raise ValueError(
-                    f"Insufficient stock for {variant.product.name} ({variant.size}/{variant.colour}): "
-                    f"available {variant.stock_qty}, requested {qty}"
-                )
-            resolved.append((variant, qty, line.item_discount, line.unit_price))
+        resolved = self._resolve_pos_lines(lines)
 
         gst_enabled = bool(self.get_store_settings().gst_enabled)
         totals = calculate_pos_totals(
@@ -944,6 +1204,10 @@ class BillingService:
 
         total_paid = _q(cash + upi + card + credit_used)
         udhaar_added = max(Decimal("0.00"), _q(grand_total - total_paid))
+        if is_walkin and udhaar_added > 0:
+            raise ValueError(
+                "Walk-in / Fast Bill requires full payment (Cash / UPI / Card). Select a saved customer for Udhaar."
+            )
 
         if udhaar_added == 0:
             status = "PAID"
@@ -953,9 +1217,15 @@ class BillingService:
             status = "PARTIAL"
 
         inv_no = invoice_number.strip() if invoice_number else self.next_invoice_number()
+        clean_manual_cust = (
+            manual_customer_name.strip()
+            if manual_customer_name and manual_customer_name.strip()
+            else ("Walk-in Customer" if is_walkin else None)
+        )
         invoice = Invoice(
             invoice_number=inv_no,
-            customer_id=customer_id,
+            customer_id=customer.id,
+            manual_customer_name=clean_manual_cust,
             status=status,
             issue_date=issue_date or date.today(),
             subtotal=totals["subtotal"],  # type: ignore[arg-type]
@@ -976,9 +1246,11 @@ class BillingService:
 
         self.session.add(invoice)
 
-        # Deduct live stock & update customer Udhaar / Store Credit
-        for variant, qty, *_ in resolved:
-            variant.stock_qty = _q(variant.stock_qty - qty)
+        # Deduct live stock for DB variants & update customer Udhaar / Store Credit
+        for entry in resolved:
+            variant, qty = entry[0], entry[1]
+            if variant is not None:
+                variant.stock_qty = _q(variant.stock_qty - qty)
 
         if credit_used > 0:
             customer.store_credit_balance = _q(customer.store_credit_balance - credit_used)
@@ -994,7 +1266,7 @@ class BillingService:
             version=invoice.version,
             action="CREATE",
             summary=(
-                f"POS Bill {invoice.invoice_number} for {customer.name} "
+                f"POS Bill {invoice.invoice_number} for {clean_manual_cust or customer.name} "
                 f"total={invoice.grand_total} ({invoice.status})"
             ),
             previous_snapshot=None,
@@ -1048,24 +1320,7 @@ class BillingService:
         self.session.flush()
 
         # Resolve and validate new items
-        resolved: list[tuple[ProductVariant, Decimal, Decimal]] = []
-        for line in lines:
-            variant = self.session.scalar(
-                select(ProductVariant)
-                .where(ProductVariant.id == line.variant_id)
-                .options(selectinload(ProductVariant.product))
-            )
-            if not variant:
-                raise ValueError(f"Variant {line.variant_id} not found")
-            qty = _q(line.quantity)
-            if qty <= 0:
-                raise ValueError("Quantity must be greater than zero")
-            if variant.stock_qty < qty:
-                raise ValueError(
-                    f"Insufficient stock for {variant.product.name} ({variant.size}/{variant.colour}): "
-                    f"available {variant.stock_qty}, requested {qty}"
-                )
-            resolved.append((variant, qty, line.item_discount, line.unit_price))
+        resolved = self._resolve_pos_lines(lines)
 
         gst_enabled = bool(self.get_store_settings().gst_enabled)
         totals = calculate_pos_totals(

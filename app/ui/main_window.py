@@ -225,6 +225,7 @@ class BillingMainWindow:
         self.apply_ui_scale(self.ui_scale)
         self._install_scale_shortcuts()
         self.set_pos_segment("new")
+        self.on_toggle_pos_manual_cust(False)
         self._clear_customer_form()
         self._clear_variant_form()
         self.set_customer_segment("add")
@@ -903,6 +904,9 @@ class BillingMainWindow:
         w.cmbDashChartFilter.currentTextChanged.connect(self.refresh_dashboard_chart)
         w.btnDashExportChart.clicked.connect(self.on_export_dashboard_chart)
         w.btnPosAddItem.clicked.connect(self.on_pos_add_item)
+        w.btnPosAddManual.clicked.connect(self.on_add_manual_pos_item)
+        w.txtPosManualItem.returnPressed.connect(self.on_add_manual_pos_item)
+        w.chkPosManualCust.toggled.connect(self.on_toggle_pos_manual_cust)
         w.btnPosRemoveItem.clicked.connect(self.on_pos_remove_item)
         w.txtPosSearch.returnPressed.connect(self.on_pos_add_item)
         self.pos_completer.activated.connect(self.on_pos_suggestion_selected)
@@ -939,6 +943,8 @@ class BillingMainWindow:
         w.btnGenBarcode.clicked.connect(self.on_generate_barcode)
         w.btnPrintLabel.clicked.connect(self.on_print_barcode_label)
         w.btnExportBarcodes.clicked.connect(self.on_export_barcodes_excel)
+        w.btnExportCatalog.clicked.connect(self.on_export_product_catalog)
+        w.btnImportCatalog.clicked.connect(self.on_import_product_catalog)
         w.chkSelectAllVariants.toggled.connect(self.on_toggle_select_all_variants)
 
         w.btnRecordPurchase.clicked.connect(self.on_record_purchase)
@@ -1938,19 +1944,77 @@ class BillingMainWindow:
         self.window.txtPosSearch.clear()
         self.refresh_pos_cart()
 
+    def on_toggle_pos_manual_cust(self, checked: bool) -> None:
+        w = self.window
+        w.txtPosManualCust.setVisible(checked)
+        w.txtPosCustSearch.setVisible(not checked)
+        w.cmbPosCustomer.setVisible(not checked)
+        if checked:
+            w.txtPosManualCust.setFocus()
+
+    def on_add_manual_pos_item(self) -> None:
+        w = self.window
+        desc = w.txtPosManualItem.text().strip()
+        if not desc:
+            QMessageBox.warning(w, "Manual Item", "Please enter a product name.")
+            w.txtPosManualItem.setFocus()
+            return
+        qty = Decimal(str(max(1, int(w.spnPosQty.value()))))
+        rate = Decimal(str(w.spnPosManualRate.value()))
+        disc = Decimal(str(w.spnPosItemDisc.value()))
+        gst_txt = (
+            w.cmbPosManualGst.currentText()
+            .replace("GST:", "")
+            .replace("%", "")
+            .strip()
+            or "0"
+        )
+        self.cart_lines.append(
+            PosLineInput(
+                variant_id=None,
+                quantity=qty,
+                item_discount=disc,
+                unit_price=rate,
+                description=desc,
+                unit_type="PCS",
+                gst_rate=Decimal(gst_txt),
+            )
+        )
+        w.txtPosManualItem.clear()
+        w.spnPosManualRate.setValue(0.0)
+        w.spnPosQty.setValue(1.0)
+        w.spnPosItemDisc.setValue(0.0)
+        self.refresh_pos_cart()
+        w.txtPosManualItem.setFocus()
+
+    def _resolve_desktop_cart_tuples(self, all_vars: dict) -> list[tuple]:
+        resolved = []
+        for l in self.cart_lines:
+            if l.variant_id is not None and l.variant_id in all_vars:
+                resolved.append((all_vars[l.variant_id], l.quantity, l.item_discount, l.unit_price))
+            elif l.variant_id is None:
+                resolved.append(
+                    (
+                        None,
+                        l.quantity,
+                        l.item_discount,
+                        l.unit_price,
+                        {
+                            "description": l.description,
+                            "unit_type": l.unit_type,
+                            "gst_rate": l.gst_rate,
+                        },
+                    )
+                )
+        return resolved
+
     def refresh_pos_cart(self) -> None:
         tbl = self.window.tblPosCart
         tbl.setRowCount(0)
         with session_scope() as session:
             svc = BillingService(session)
             all_vars = {v.id: v for v in svc.search_variants("")}
-            resolved = []
-            for line in self.cart_lines:
-                variant = all_vars.get(line.variant_id)
-                if variant:
-                    resolved.append(
-                        (variant, line.quantity, line.item_discount, line.unit_price)
-                    )
+            resolved = self._resolve_desktop_cart_tuples(all_vars)
 
             gst_enabled = bool(BillingService(session).get_store_settings().gst_enabled)
             totals = calculate_pos_totals(
@@ -1960,7 +2024,13 @@ class BillingMainWindow:
             )
             for row_idx, item in enumerate(totals["items"]):  # type: ignore[arg-type]
                 tbl.insertRow(row_idx)
-                tbl.setItem(row_idx, 0, QTableWidgetItem(str(item["variant_id"])))
+                tbl.setItem(
+                    row_idx,
+                    0,
+                    QTableWidgetItem(
+                        str(item["variant_id"]) if item["variant_id"] is not None else "MANUAL"
+                    ),
+                )
                 tbl.setItem(row_idx, 1, QTableWidgetItem(str(item["description"])))
                 tbl.setItem(row_idx, 2, QTableWidgetItem(str(item["unit_type"])))
 
@@ -2033,11 +2103,7 @@ class BillingMainWindow:
         tbl = self.window.tblPosCart
         with session_scope() as session:
             all_vars = {v.id: v for v in BillingService(session).search_variants("")}
-            resolved = [
-                (all_vars[l.variant_id], l.quantity, l.item_discount, l.unit_price)
-                for l in self.cart_lines
-                if l.variant_id in all_vars
-            ]
+            resolved = self._resolve_desktop_cart_tuples(all_vars)
             gst_enabled = bool(BillingService(session).get_store_settings().gst_enabled)
             totals = calculate_pos_totals(
                 resolved,
@@ -2192,9 +2258,19 @@ class BillingMainWindow:
         if not self.cart_lines:
             QMessageBox.warning(self.window, "Empty Cart", "Add items before billing.")
             return None
-        customer_id = self.window.cmbPosCustomer.currentData()
-        if not customer_id:
-            QMessageBox.warning(self.window, "Customer", "Select a customer.")
+        is_manual_cust = self.window.chkPosManualCust.isChecked()
+        customer_id = None if is_manual_cust else self.window.cmbPosCustomer.currentData()
+        manual_cust_name = (
+            (self.window.txtPosManualCust.text().strip() or "Walk-in Customer")
+            if is_manual_cust
+            else None
+        )
+        if not is_manual_cust and not customer_id:
+            QMessageBox.warning(
+                self.window,
+                "Customer",
+                "Select a customer or enable 'Fast Bill: Manual Customer'.",
+            )
             return None
         try:
             with session_scope() as session:
@@ -2227,7 +2303,8 @@ class BillingMainWindow:
                     title = "Bill Updated"
                 else:
                     invoice = svc.create_pos_invoice(
-                        customer_id=int(customer_id),
+                        customer_id=int(customer_id) if customer_id is not None else None,
+                        manual_customer_name=manual_cust_name,
                         lines=self.cart_lines,
                         bill_discount=Decimal(str(self.window.spnPosBillDiscount.value())),
                         paid_cash=Decimal(str(self.window.spnPayCash.value())),
@@ -2261,24 +2338,29 @@ class BillingMainWindow:
         show_history = self.window.chkPosShowUdhaarHistory.isChecked()
         history_limit = self.window.spnPosUdhaarHistoryLimit.value()
         if self.cart_lines:
-            customer_id = self.window.cmbPosCustomer.currentData()
-            if not customer_id:
+            is_manual_cust = self.window.chkPosManualCust.isChecked()
+            customer_id = None if is_manual_cust else self.window.cmbPosCustomer.currentData()
+            manual_cust_name = (
+                (self.window.txtPosManualCust.text().strip() or "Walk-in Customer")
+                if is_manual_cust
+                else None
+            )
+            if not is_manual_cust and not customer_id:
                 QMessageBox.warning(self.window, "Customer", "Select a customer.")
                 return
             with session_scope() as session:
                 svc = BillingService(session)
-                cust = next(
-                    (c for c in svc.list_customers() if c.id == int(customer_id)),
-                    None,
-                )
-                if not cust:
-                    return
+                if is_manual_cust:
+                    cust = svc.get_or_create_walkin_customer()
+                else:
+                    cust = next(
+                        (c for c in svc.list_customers() if c.id == int(customer_id)),
+                        None,
+                    )
+                    if not cust:
+                        return
                 all_vars = {v.id: v for v in svc.search_variants("")}
-                resolved = [
-                    (all_vars[l.variant_id], l.quantity, l.item_discount, l.unit_price)
-                    for l in self.cart_lines
-                    if l.variant_id in all_vars
-                ]
+                resolved = self._resolve_desktop_cart_tuples(all_vars)
                 store = svc.get_store_settings()
                 totals = calculate_pos_totals(
                     resolved,
@@ -2843,6 +2925,84 @@ class BillingMainWindow:
             self.refresh_all()
         except Exception as exc:
             QMessageBox.warning(self.window, "Inventory", str(exc))
+
+    def on_export_product_catalog(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self.window,
+            "Export Product Catalog (CSV)",
+            "product_catalog.csv",
+            "CSV Files (*.csv)",
+        )
+        if not path:
+            return
+        with session_scope() as session:
+            csv_text = BillingService(session).export_product_catalog_csv()
+        Path(path).write_text(csv_text, encoding="utf-8-sig")
+        QMessageBox.information(
+            self.window, "Catalog Exported", f"Product catalog saved to:\n{path}"
+        )
+
+    def on_import_product_catalog(self) -> None:
+        from PySide6.QtWidgets import QInputDialog
+
+        path, _ = QFileDialog.getOpenFileName(
+            self.window,
+            "Select Product Catalog CSV",
+            "",
+            "CSV Files (*.csv);;All Files (*)",
+        )
+        if not path:
+            return
+        mode_labels = [
+            "Append (Insert New Only)",
+            "Deduplicate & Insert / Update",
+            "Full Load (Replace & Load)",
+        ]
+        choice, ok = QInputDialog.getItem(
+            self.window,
+            "Select Catalog Import Mode",
+            "Choose how to import this catalog:",
+            mode_labels,
+            0,
+            False,
+        )
+        if not ok or not choice:
+            return
+        mode_map = {
+            "Append (Insert New Only)": "append",
+            "Deduplicate & Insert / Update": "deduplicate",
+            "Full Load (Replace & Load)": "full_load",
+        }
+        mode = mode_map.get(choice, "append")
+        if mode == "full_load":
+            ans = QMessageBox.question(
+                self.window,
+                "Confirm Full Load",
+                "Full Load will remove all unused existing products before loading the CSV. Continue?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                return
+        try:
+            csv_text = Path(path).read_text(encoding="utf-8-sig")
+            with session_scope() as session:
+                res = BillingService(session, actor="desktop").import_product_catalog_csv(
+                    csv_text, mode=mode
+                )
+            self.refresh_all()
+            QMessageBox.information(
+                self.window,
+                "Catalog Imported",
+                f"Mode: {res['mode']}\n"
+                f"Inserted: {res['inserted']}\n"
+                f"Updated: {res['updated']}\n"
+                f"Skipped: {res['skipped']}\n"
+                f"Deleted: {res['deleted']}\n"
+                f"Deduped in file: {res['deduped_in_file']}",
+            )
+        except Exception as exc:
+            QMessageBox.warning(self.window, "Import Failed", str(exc))
 
     def on_print_barcode_label(self) -> None:
         tbl = self.window.tblVariants

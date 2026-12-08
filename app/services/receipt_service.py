@@ -113,6 +113,22 @@ PAGE_TYPOGRAPHY: dict[str, dict[str, object]] = {
 }
 
 
+def _cust_name_label(invoice: object) -> str:
+    manual = getattr(invoice, "manual_customer_name", None)
+    if manual and str(manual).strip():
+        return str(manual).strip()
+    cust = getattr(invoice, "customer", None)
+    return cust.name if cust else "Walk-in Customer"
+
+
+def _cust_phone_suffix(invoice: object) -> str:
+    cust = getattr(invoice, "customer", None)
+    ph = cust.phone if cust else ""
+    if not ph or ph == "0000000000":
+        return ""
+    return f" ({ph})"
+
+
 def build_draft_invoice(
     customer: object,
     totals: dict[str, object],
@@ -124,6 +140,7 @@ def build_draft_invoice(
     invoice_number: str = "DRAFT PREVIEW",
     version: int = 1,
     issue_date: date | None = None,
+    manual_customer_name: str | None = None,
 ) -> SimpleNamespace:
     """Build an in-memory Invoice-like object for live POS draft preview without DB writes."""
     grand = Decimal(str(totals["grand_total"]))
@@ -135,6 +152,7 @@ def build_draft_invoice(
         version=version,
         issue_date=issue_date or date.today(),
         customer=customer,
+        manual_customer_name=manual_customer_name,
         items=items,
         subtotal=Decimal(str(totals["subtotal"])),
         item_discount_total=Decimal(str(totals["item_discount_total"])),
@@ -263,7 +281,7 @@ def format_html_invoice(
       <table width="100%" cellspacing="0" cellpadding="1" style="margin-bottom: {typo['sec_gap']}; font-size: {typo['body_pt']};">
         <tr>
           <td valign="top">
-            <b>Bill To:</b> {invoice.customer.name} ({invoice.customer.phone})
+            <b>Bill To:</b> {_cust_name_label(invoice)}{_cust_phone_suffix(invoice)}
             {('<br/>GSTIN: ' + invoice.customer.gstin) if (gst_enabled and invoice.customer.gstin) else ''}
           </td>
           <td valign="top" style="text-align: right;">
@@ -416,7 +434,7 @@ def format_thermal_receipt(
             sep,
             f"Bill: {invoice.invoice_number}  (v{invoice.version})",
             f"Date: {invoice.issue_date.isoformat()}",
-            f"Cust: {invoice.customer.name} ({invoice.customer.phone})",
+            f"Cust: {_cust_name_label(invoice)}{_cust_phone_suffix(invoice)}",
         ]
     )
     if show_gstin and invoice.customer.gstin:
@@ -524,7 +542,7 @@ def format_whatsapp_share(
         "\n".join(header_parts)
         + f"\nBill No: *{invoice.invoice_number}*\n"
         f"Date: {invoice.issue_date.isoformat()}\n"
-        f"Customer: {invoice.customer.name}\n"
+        f"Customer: {_cust_name_label(invoice)}\n"
         f"Items: {len(invoice.items)}\n"
         f"GST: Rs. {invoice.gst_total:.2f}\n"
         f"*Total: Rs. {invoice.grand_total:.2f}*\n"

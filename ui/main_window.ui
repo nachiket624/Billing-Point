@@ -489,7 +489,7 @@
                  <column><property name="text"><string>Unit</string></property></column>
                  <column><property name="text"><string>Qty</string></property></column>
                  <column><property name="text"><string>Rate</string></property></column>
-                 <column><property name="text"><string>Disc</string></property></column>
+                 <column><property name="text"><string>Disc (Rs.)</string></property></column>
                  <column><property name="text"><string>GST %</string></property></column>
                  <column><property name="text"><string>Line Total</string></property></column>
                 </widget>

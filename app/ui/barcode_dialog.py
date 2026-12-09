@@ -144,13 +144,34 @@ class BarcodeSheetDialog(QDialog):
                 "Letter",
                 "Thermal Label (50x25mm)",
                 "Thermal Label (80x40mm)",
+                "Custom Paper Size (mm)",
             ]
         )
         controls.addWidget(self.cmb_page_size)
 
+        self.lbl_page_w = QLabel("Paper W (mm):")
+        self.spn_page_w = QDoubleSpinBox(self)
+        self.spn_page_w.setRange(20.0, 1200.0)
+        self.spn_page_w.setDecimals(1)
+        self.spn_page_w.setValue(100.0)
+        self.lbl_page_h = QLabel("Paper H (mm):")
+        self.spn_page_h = QDoubleSpinBox(self)
+        self.spn_page_h.setRange(20.0, 1500.0)
+        self.spn_page_h.setDecimals(1)
+        self.spn_page_h.setValue(150.0)
+        controls.addWidget(self.lbl_page_w)
+        controls.addWidget(self.spn_page_w)
+        controls.addWidget(self.lbl_page_h)
+        controls.addWidget(self.spn_page_h)
+
         controls.addWidget(QLabel("Layout:"))
         self.cmb_cols = QComboBox(self)
         self.cmb_page_size.currentTextChanged.connect(self._on_page_size_changed)
+        self.spn_page_w.valueChanged.connect(
+            lambda _: self._on_page_size_changed(self.cmb_page_size.currentText())
+            if "custom" in self.cmb_page_size.currentText().lower()
+            else None
+        )
         controls.addWidget(self.cmb_cols)
         controls.addStretch()
 
@@ -204,12 +225,37 @@ class BarcodeSheetDialog(QDialog):
         hl.addWidget(cb)
         return container, cb
 
+    def _selected_page_dims(self) -> tuple[float | None, float | None]:
+        if "custom" in self.cmb_page_size.currentText().lower():
+            return float(self.spn_page_w.value()), float(self.spn_page_h.value())
+        return None, None
+
     def _on_page_size_changed(self, page_size: str) -> None:
-        _, default_cols, default_rows = resolve_barcode_page_size(page_size)
         key = (page_size or "A4").lower()
+        is_custom_page = "custom" in key
+        for w in (self.lbl_page_w, self.spn_page_w, self.lbl_page_h, self.spn_page_h):
+            w.setVisible(is_custom_page)
+        pw, ph = self._selected_page_dims()
+        _, default_cols, default_rows = resolve_barcode_page_size(
+            page_size, custom_width_mm=pw, custom_height_mm=ph
+        )
         self.cmb_cols.blockSignals(True)
         self.cmb_cols.clear()
-        if "thermal" in key or "50x25" in key or "80x40" in key:
+        if is_custom_page:
+            opts = [
+                f"{default_cols} Columns ({default_cols * default_rows}/page - Auto)",
+                f"1 Column ({default_rows}/page - Single Column)",
+                f"2 Columns ({2 * default_rows}/page)",
+                f"3 Columns ({3 * default_rows}/page)",
+                f"4 Columns ({4 * default_rows}/page)",
+            ]
+            seen_cols: set[str] = set()
+            for opt in opts:
+                c_prefix = opt.split(" ", 1)[0]
+                if c_prefix not in seen_cols:
+                    seen_cols.add(c_prefix)
+                    self.cmb_cols.addItem(opt)
+        elif "thermal" in key or "50x25" in key or "80x40" in key:
             self.cmb_cols.addItems(["1 Column (1/label - Thermal)"])
         elif "a0" in key:
             self.cmb_cols.addItems(
@@ -309,7 +355,10 @@ class BarcodeSheetDialog(QDialog):
 
     def on_preview_pdf(self) -> None:
         page_size_name = self.cmb_page_size.currentText()
-        q_size, _, default_rows = resolve_barcode_page_size(page_size_name)
+        pw, ph = self._selected_page_dims()
+        q_size, _, default_rows = resolve_barcode_page_size(
+            page_size_name, custom_width_mm=pw, custom_height_mm=ph
+        )
         printer = QPrinter(QPrinter.PrinterMode.HighResolution)
         printer.setPageSize(q_size)
         items = self._build_items()
@@ -340,6 +389,7 @@ class BarcodeSheetDialog(QDialog):
         if not path:
             return
         lw, lh = self._selected_label_dims()
+        pw, ph = self._selected_page_dims()
         export_barcode_sheet_pdf(
             path,
             self._build_items(),
@@ -347,6 +397,8 @@ class BarcodeSheetDialog(QDialog):
             page_size=self.cmb_page_size.currentText(),
             label_width_mm=lw,
             label_height_mm=lh,
+            custom_page_width_mm=pw,
+            custom_page_height_mm=ph,
         )
         QMessageBox.information(
             self, "PDF Generated", f"Barcode sticker sheet saved to:\n{path}"

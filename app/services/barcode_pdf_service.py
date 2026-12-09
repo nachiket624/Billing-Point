@@ -274,9 +274,24 @@ BARCODE_LABEL_PRESETS: dict[str, tuple[float, float] | None] = {
 }
 
 
-def resolve_barcode_page_size(page_size: str = "A4") -> tuple[QPageSize, int, int]:
-    """Return (QPageSize, default_columns, default_rows_per_page) for a named page size."""
+def resolve_barcode_page_size(
+    page_size: str = "A4",
+    *,
+    custom_width_mm: float | None = None,
+    custom_height_mm: float | None = None,
+) -> tuple[QPageSize, int, int]:
+    """Return (QPageSize, default_columns, default_rows_per_page) for a named or custom page size."""
     key = (page_size or "A4").strip().lower()
+    if "custom" in key:
+        w = max(20.0, float(custom_width_mm or 100.0))
+        h = max(20.0, float(custom_height_mm or 150.0))
+        cols = max(1, min(8, int(w // 55)))
+        rows = max(1, min(18, int(h // 30)))
+        return (
+            QPageSize(QSizeF(w, h), QPageSize.Unit.Millimeter, f"Custom {w:g}x{h:g}mm"),
+            cols,
+            rows,
+        )
     if "a0" in key:
         return QPageSize(QPageSize.PageSizeId.A0), 8, 18
     if "a1" in key:
@@ -315,9 +330,15 @@ def export_barcode_sheet_pdf(
     page_size: str = "A4",
     label_width_mm: float | None = None,
     label_height_mm: float | None = None,
+    custom_page_width_mm: float | None = None,
+    custom_page_height_mm: float | None = None,
 ) -> None:
     """Write the barcode sticker sheet directly to `pdf_path` using the chosen page & label size."""
-    q_size, _, default_rows = resolve_barcode_page_size(page_size)
+    q_size, _, default_rows = resolve_barcode_page_size(
+        page_size,
+        custom_width_mm=custom_page_width_mm,
+        custom_height_mm=custom_page_height_mm,
+    )
     effective_rows = rows_per_page if rows_per_page is not None else default_rows
     printer = QPrinter(QPrinter.PrinterMode.HighResolution)
     printer.setOutputFormat(QPrinter.OutputFormat.PdfFormat)

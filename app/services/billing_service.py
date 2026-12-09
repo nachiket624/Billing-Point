@@ -107,9 +107,9 @@ def calculate_pos_totals(
             u_type = str(meta.get("unit_type") or "PCS").strip()
             c_price = Decimal("0.00")
             v_id = None
-        disc = _q(raw_disc)
         gross = _q(qty * price)
-        taxable = max(Decimal("0.00"), _q(gross - disc))
+        disc = max(Decimal("0.00"), min(_q(raw_disc), gross))
+        taxable = _q(gross - disc)
         gst_amt = _q(taxable * gst_rate / Decimal("100")) if gst_enabled else Decimal("0.00")
         line_total = _q(taxable + gst_amt)
 
@@ -131,10 +131,13 @@ def calculate_pos_totals(
             }
         )
 
-    b_disc = _q(bill_discount)
+    pre_bill_disc_total = max(
+        Decimal("0.00"), _q(subtotal - item_discount_total + gst_total)
+    )
+    b_disc = max(Decimal("0.00"), min(_q(bill_discount), pre_bill_disc_total))
     grand_total = max(
         Decimal("0.00"),
-        _q(subtotal - item_discount_total + gst_total - b_disc),
+        _q(pre_bill_disc_total - b_disc),
     )
     return {
         "subtotal": _q(subtotal),

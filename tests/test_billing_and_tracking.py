@@ -1049,7 +1049,11 @@ def test_barcode_pdf_multiple_page_sizes(tmp_path):
         copies=2,
     )
     dlg = BarcodeSheetDialog([item])
-    assert dlg.cmb_page_size.count() == 10
+    assert dlg.cmb_page_size.count() == 11
+    dlg.cmb_page_size.setCurrentText("Custom Paper Size (mm)")
+    dlg.spn_page_w.setValue(120.0)
+    dlg.spn_page_h.setValue(180.0)
+    assert dlg._selected_page_dims() == (120.0, 180.0)
     dlg.cmb_page_size.setCurrentText("A0")
     assert dlg.cmb_cols.currentText().startswith("8 Columns")
     dlg.cmb_label_size.setCurrentText("Standard Retail (50 x 25 mm)")
@@ -1086,6 +1090,16 @@ def test_barcode_pdf_multiple_page_sizes(tmp_path):
         label_height_mm=30.0,
     )
     assert custom_pdf.exists() and custom_pdf.stat().st_size > 500
+
+    custom_page_pdf = tmp_path / "barcodes_custom_page_120x180.pdf"
+    export_barcode_sheet_pdf(
+        str(custom_page_pdf),
+        [item],
+        page_size="Custom Paper Size (mm)",
+        custom_page_width_mm=120.0,
+        custom_page_height_mm=180.0,
+    )
+    assert custom_page_pdf.exists() and custom_page_pdf.stat().st_size > 500
 
 
 def test_fast_billing_manual_customer_and_manual_items_without_db_entries(db_session):
@@ -1171,6 +1185,57 @@ def test_export_and_import_product_catalog_modes(db_session):
     assert res_full["deleted"] == 3 and res_full["inserted"] == 1
     final_vars = svc.search_variants("")
     assert len(final_vars) == 1 and final_vars[0].barcode == "89099999"
+
+
+def test_pos_discount_clamping_and_calculation(db_session):
+    from app.services.billing_service import calculate_pos_totals
+
+    svc = BillingService(db_session, actor="disc-qa")
+    v1 = svc.create_product_with_variant(
+        name="Item A",
+        category="Saree",
+        brand="Nalli",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="D-01",
+        barcode="89077001",
+        size="Free",
+        colour="Red",
+        purchase_price=Decimal("50.00"),
+        selling_price=Decimal("100.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    v2 = svc.create_product_with_variant(
+        name="Item B",
+        category="Saree",
+        brand="Nalli",
+        fabric="Silk",
+        unit_type="PCS",
+        gst_rate=Decimal("0.00"),
+        sku="D-02",
+        barcode="89077002",
+        size="Free",
+        colour="Blue",
+        purchase_price=Decimal("200.00"),
+        selling_price=Decimal("500.00"),
+        stock_qty=Decimal("5.00"),
+    )
+    # Excess discount on v1 (150 > 100) must clamp to 100 and NOT reduce v2 (500)
+    totals = calculate_pos_totals(
+        [
+            (v1, Decimal("1.00"), Decimal("150.00"), Decimal("100.00")),
+            (v2, Decimal("1.00"), Decimal("10.00"), Decimal("500.00")),
+        ],
+        bill_discount=Decimal("50.00"),
+        gst_enabled=False,
+    )
+    assert totals["item_discount_total"] == Decimal("110.00")
+    assert totals["grand_total"] == Decimal("440.00")
+    assert totals["items"][0]["discount_amount"] == Decimal("100.00")
+    assert totals["items"][0]["line_total"] == Decimal("0.00")
+    assert totals["items"][1]["line_total"] == Decimal("490.00")
+
 
 
 

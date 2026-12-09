@@ -2056,6 +2056,7 @@ class BillingMainWindow:
 
                 spn_disc = QDoubleSpinBox()
                 spn_disc.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+                spn_disc.setPrefix("Rs. ")
                 spn_disc.setMinimum(0.0)
                 spn_disc.setMaximum(999999.0)
                 spn_disc.setValue(float(item["discount_amount"]))
@@ -2096,6 +2097,9 @@ class BillingMainWindow:
             quantity=Decimal(str(qty)) if qty is not None else old.quantity,
             item_discount=Decimal(str(disc)) if disc is not None else old.item_discount,
             unit_price=Decimal(str(rate)) if rate is not None else old.unit_price,
+            description=old.description,
+            unit_type=old.unit_type,
+            gst_rate=old.gst_rate,
         )
         self._recalculate_cart_totals_only()
 

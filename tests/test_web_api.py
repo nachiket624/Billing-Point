@@ -330,6 +330,68 @@ def test_app_and_web_login_auth():
             assert authenticate_user(session, "cashier1", "pass2") is None
 
 
+def test_web_edit_fast_bill_manual_customer_and_item():
+    with TestClient(app) as client:
+        _login(client)
+        create_res = client.post(
+            "/api/invoices",
+            json={
+                "customer_id": None,
+                "manual_customer_name": "Walkin Fast User",
+                "lines": [
+                    {
+                        "variant_id": None,
+                        "description": "Manual Kurta",
+                        "unit_type": "PCS",
+                        "gst_rate": 0,
+                        "quantity": 1,
+                        "item_discount": 0,
+                        "unit_price": 800,
+                    }
+                ],
+                "bill_discount": 0,
+                "paid_cash": 800,
+                "paid_upi": 0,
+                "paid_card": 0,
+            },
+        )
+        assert create_res.status_code == 200, create_res.text
+        created = create_res.json()
+        inv_id = created["id"]
+
+        update_res = client.put(
+            f"/api/invoices/{inv_id}",
+            json={
+                "customer_id": None,
+                "manual_customer_name": "Walkin Fast User Updated",
+                "lines": [
+                    {
+                        "variant_id": None,
+                        "description": "Manual Kurta",
+                        "unit_type": "PCS",
+                        "gst_rate": 0,
+                        "quantity": 2,
+                        "item_discount": 100,
+                        "unit_price": 800,
+                    }
+                ],
+                "bill_discount": 0,
+                "paid_cash": 1500,
+                "paid_upi": 0,
+                "paid_card": 0,
+            },
+        )
+        assert update_res.status_code == 200, update_res.text
+        updated = update_res.json()
+        assert updated["version"] == 2
+        assert updated["manual_customer_name"] == "Walkin Fast User Updated"
+        assert updated["grand_total"] == 1500.0
+        assert len(updated["items"]) == 1
+        assert updated["items"][0]["variant_id"] is None
+        assert updated["items"][0]["description"] == "Manual Kurta"
+
+
+
 
 
 

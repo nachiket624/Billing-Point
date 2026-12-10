@@ -2240,14 +2240,22 @@ class BillingMainWindow:
                     quantity=item.quantity,
                     item_discount=item.discount_amount,
                     unit_price=item.unit_price,
+                    description=item.description if item.variant_id is None else None,
+                    unit_type=item.unit_type or "PCS",
+                    gst_rate=item.gst_rate,
                 )
                 for item in inv.items
-                if item.variant_id is not None
             ]
             w = self.window
-            cust_idx = w.cmbPosCustomer.findData(inv.customer_id)
-            if cust_idx >= 0:
-                w.cmbPosCustomer.setCurrentIndex(cust_idx)
+            if inv.manual_customer_name:
+                w.chkPosManualCust.setChecked(True)
+                w.txtPosManualCust.setText(inv.manual_customer_name)
+            else:
+                w.chkPosManualCust.setChecked(False)
+                w.txtPosManualCust.clear()
+                cust_idx = w.cmbPosCustomer.findData(inv.customer_id)
+                if cust_idx >= 0:
+                    w.cmbPosCustomer.setCurrentIndex(cust_idx)
             w.spnPosBillDiscount.setValue(float(inv.bill_discount))
             w.spnPayCash.setValue(float(inv.paid_cash))
             w.spnPayUpi.setValue(float(inv.paid_upi))
@@ -2296,7 +2304,8 @@ class BillingMainWindow:
                 if self.editing_invoice_id:
                     invoice = svc.update_pos_invoice(
                         self.editing_invoice_id,
-                        customer_id=int(customer_id),
+                        customer_id=int(customer_id) if customer_id is not None else None,
+                        manual_customer_name=manual_cust_name,
                         lines=self.cart_lines,
                         bill_discount=Decimal(str(self.window.spnPosBillDiscount.value())),
                         paid_cash=Decimal(str(self.window.spnPayCash.value())),

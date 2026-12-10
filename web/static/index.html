@@ -1296,6 +1296,10 @@ function clearCart() {
   document.getElementById('payUpi').value = '0';
   document.getElementById('payCard').value = '0';
   if (document.getElementById('posManualCustName')) document.getElementById('posManualCustName').value = '';
+  if (document.getElementById('posWalkinChk')) {
+    document.getElementById('posWalkinChk').checked = false;
+    togglePosWalkinMode();
+  }
   document.getElementById('btnCheckout').textContent = 'Complete Bill & Save';
   renderCart();
 }
@@ -1314,9 +1318,21 @@ async function loadInvoiceForEdit() {
   editingInvoiceId = inv.id; lastInvoiceId = inv.id;
   cart = inv.items.map(it => {
     const v = allVariants.find(x => x.id === it.variant_id);
-    return { variant_id: it.variant_id, name: it.description, rate: it.unit_price, cost: v ? v.purchase_price : 0, disc: it.discount_amount || 0, gst: it.gst_rate, qty: Number(it.quantity) };
+    return { variant_id: it.variant_id, name: it.description, rate: it.unit_price, cost: v ? v.purchase_price : 0, disc: it.discount_amount || 0, gst: it.gst_rate, qty: Number(it.quantity), unit_type: it.unit_type || 'PCS' };
   });
-  document.getElementById('posCustomer').value = inv.customer_id;
+  const isManual = Boolean(inv.manual_customer_name);
+  const walkinChk = document.getElementById('posWalkinChk');
+  const manualCustEl = document.getElementById('posManualCustName');
+  if (walkinChk) {
+    walkinChk.checked = isManual;
+    togglePosWalkinMode();
+  }
+  if (isManual) {
+    if (manualCustEl) manualCustEl.value = inv.manual_customer_name || '';
+  } else {
+    if (manualCustEl) manualCustEl.value = '';
+    document.getElementById('posCustomer').value = inv.customer_id;
+  }
   document.getElementById('posBillDisc').value = inv.bill_discount;
   document.getElementById('payCash').value = inv.paid_cash;
   document.getElementById('payUpi').value = inv.paid_upi;

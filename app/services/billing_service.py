@@ -1282,7 +1282,8 @@ class BillingService:
         self,
         invoice_id: int,
         *,
-        customer_id: int,
+        customer_id: int | None = None,
+        manual_customer_name: str | None = None,
         lines: list[PosLineInput],
         bill_discount: Decimal = Decimal("0.00"),
         paid_cash: Decimal = Decimal("0.00"),
@@ -1298,9 +1299,15 @@ class BillingService:
         if not invoice:
             raise ValueError(f"Invoice {invoice_id} not found")
 
-        customer = self.session.get(Customer, customer_id)
-        if not customer:
-            raise ValueError(f"Customer {customer_id} not found")
+        is_walkin = customer_id is None
+        if is_walkin:
+            customer = self.get_or_create_walkin_customer()
+        else:
+            customer = self.session.get(Customer, customer_id)
+            if not customer:
+                raise ValueError(f"Customer {customer_id} not found")
+            if customer.phone == "0000000000":
+                is_walkin = True
 
         prev_snapshot = invoice.to_snapshot()
         old_customer = invoice.customer
@@ -1312,14 +1319,15 @@ class BillingService:
                 if old_var:
                     old_var.stock_qty = _q(old_var.stock_qty + old_item.quantity)
 
-        if invoice.paid_store_credit > 0:
-            old_customer.store_credit_balance = _q(
-                old_customer.store_credit_balance + invoice.paid_store_credit
-            )
-        if invoice.udhaar_added > 0:
-            old_customer.udhaar_balance = max(
-                Decimal("0.00"), _q(old_customer.udhaar_balance - invoice.udhaar_added)
-            )
+        if old_customer:
+            if invoice.paid_store_credit > 0:
+                old_customer.store_credit_balance = _q(
+                    old_customer.store_credit_balance + invoice.paid_store_credit
+                )
+            if invoice.udhaar_added > 0:
+                old_customer.udhaar_balance = max(
+                    Decimal("0.00"), _q(old_customer.udhaar_balance - invoice.udhaar_added)
+                )
         self.session.flush()
 
         # Resolve and validate new items
@@ -1342,6 +1350,10 @@ class BillingService:
 
         total_paid = _q(cash + upi + card + credit_used)
         udhaar_added = max(Decimal("0.00"), _q(grand_total - total_paid))
+        if is_walkin and udhaar_added > 0:
+            raise ValueError(
+                "Walk-in / Fast Bill requires full payment (Cash / UPI / Card). Select a saved customer for Udhaar."
+            )
 
         if udhaar_added == 0:
             status = "PAID"
@@ -1350,7 +1362,13 @@ class BillingService:
         else:
             status = "PARTIAL"
 
-        invoice.customer_id = customer_id
+        clean_manual_cust = (
+            manual_customer_name.strip()
+            if (is_walkin and manual_customer_name and manual_customer_name.strip())
+            else ("Walk-in Customer" if is_walkin else None)
+        )
+        invoice.customer_id = customer.id
+        invoice.manual_customer_name = clean_manual_cust
         invoice.status = status
         invoice.subtotal = totals["subtotal"]  # type: ignore[arg-type]
         invoice.item_discount_total = totals["item_discount_total"]  # type: ignore[arg-type]
@@ -1369,8 +1387,10 @@ class BillingService:
         for item_dict in totals["items"]:  # type: ignore[attr-defined]
             invoice.items.append(InvoiceItem(**item_dict))
 
-        for variant, qty, *_ in resolved:
-            variant.stock_qty = _q(variant.stock_qty - qty)
+        for entry in resolved:
+            variant, qty = entry[0], entry[1]
+            if variant is not None:
+                variant.stock_qty = _q(variant.stock_qty - qty)
 
         if credit_used > 0:
             customer.store_credit_balance = _q(
@@ -1389,7 +1409,7 @@ class BillingService:
             action="UPDATE",
             summary=(
                 f"Edited {invoice.invoice_number} (v{invoice.version}) "
-                f"for {customer.name} total={invoice.grand_total} ({invoice.status})"
+                f"for {clean_manual_cust or customer.name} total={invoice.grand_total} ({invoice.status})"
             ),
             previous_snapshot=prev_snapshot,
             new_snapshot=invoice.to_snapshot(),

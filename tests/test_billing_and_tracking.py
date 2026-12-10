@@ -1237,6 +1237,53 @@ def test_pos_discount_clamping_and_calculation(db_session):
     assert totals["items"][1]["line_total"] == Decimal("490.00")
 
 
+def test_edit_fast_bill_manual_customer_and_manual_items(db_session):
+    svc = BillingService(db_session, actor="fast-edit-qa")
+    inv = svc.create_pos_invoice(
+        customer_id=None,
+        manual_customer_name="Ramesh Walkin",
+        lines=[
+            PosLineInput(
+                variant_id=None,
+                quantity=Decimal("1.00"),
+                item_discount=Decimal("0.00"),
+                unit_price=Decimal("500.00"),
+                description="Custom Dupatta",
+                unit_type="PCS",
+                gst_rate=Decimal("0.00"),
+            )
+        ],
+        paid_cash=Decimal("500.00"),
+    )
+    assert inv.version == 1
+    assert inv.manual_customer_name == "Ramesh Walkin"
+
+    updated = svc.update_pos_invoice(
+        inv.id,
+        customer_id=None,
+        manual_customer_name="Ramesh Updated",
+        lines=[
+            PosLineInput(
+                variant_id=None,
+                quantity=Decimal("2.00"),
+                item_discount=Decimal("50.00"),
+                unit_price=Decimal("500.00"),
+                description="Custom Dupatta",
+                unit_type="PCS",
+                gst_rate=Decimal("0.00"),
+            )
+        ],
+        paid_cash=Decimal("950.00"),
+    )
+    assert updated.version == 2
+    assert updated.manual_customer_name == "Ramesh Updated"
+    assert updated.grand_total == Decimal("950.00")
+    assert len(updated.items) == 1
+    assert updated.items[0].variant_id is None
+    assert updated.items[0].description == "Custom Dupatta"
+
+
+
 
 
 

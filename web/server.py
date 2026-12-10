@@ -1023,6 +1023,7 @@ def update_invoice(invoice_id: int, payload: InvoicePayload) -> dict[str, Any]:
             inv = svc.update_pos_invoice(
                 invoice_id,
                 customer_id=payload.customer_id,
+                manual_customer_name=payload.manual_customer_name,
                 lines=[
                     PosLineInput(
                         variant_id=l.variant_id,
